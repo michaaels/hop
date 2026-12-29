@@ -204,6 +204,7 @@ public class McpCommand implements Callable<Integer>, IHopCommand, IHasHopMetada
               .projectHome(projectHome)
               .variables(variables)
               .metadataProvider(metadataProvider)
+              .configurationName(configuration.getName())
               .excludedFiles(files ? configuration.excludedFilesPattern(variables) : null)
               .redactor(redactor)
               .proposals(
@@ -277,6 +278,9 @@ public class McpCommand implements Callable<Integer>, IHopCommand, IHasHopMetada
       } else {
         logNoProject(log, configuration, "run");
       }
+    }
+    if (configuration.isManageScope()) {
+      scopes.add(McpScope.MANAGE);
     }
     return scopes;
   }

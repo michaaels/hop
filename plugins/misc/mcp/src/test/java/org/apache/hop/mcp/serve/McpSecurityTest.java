@@ -47,6 +47,7 @@ import org.apache.hop.core.database.DatabaseMeta;
 import org.apache.hop.core.encryption.Encr;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.logging.LogChannel;
+import org.apache.hop.core.variables.DescribedVariable;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.core.variables.Variables;
 import org.apache.hop.execution.Execution;
@@ -138,6 +139,7 @@ class McpSecurityTest {
   private McpRunTools runTools;
   private String nodeId;
   private int proposed;
+  private int managed;
 
   @BeforeAll
   static void beforeAll() throws HopException {
@@ -215,6 +217,14 @@ class McpSecurityTest {
         new McpRunTools(
             home.toString(), excluded, variables, metadataProvider, redactor, LogChannel.GENERAL);
     tools.put(McpScope.RUN, runTools.specifications(server.getJsonMapper()));
+    McpTestHopServices hop = new McpTestHopServices(tempDir.resolve("projects"));
+    hop.project("sales", new DescribedVariable("DB_PASSWORD", SECRET, INJECTED));
+    hop.environment("sales-dev", "sales", new DescribedVariable("DB_PASSWORD", SECRET, INJECTED));
+    hop.offered.add(McpTestHopServices.plugin("org.apache.hop", "hop-tech-parquet", false));
+    tools.put(
+        McpScope.MANAGE,
+        new McpManageTools(hop, variables, metadataProvider, null, redactor, LogChannel.GENERAL)
+            .specifications(server.getJsonMapper()));
   }
 
   @AfterEach
@@ -401,6 +411,20 @@ class McpSecurityTest {
     calls.put(McpCheckTools.VERIFY_FILE, Map.of("path", "load.hpl"));
     calls.put(
         McpCheckTools.TEST_CONNECTION, Map.of("type", "execution-info-location", "name", "local"));
+    managed++;
+    calls.put(McpManageTools.LIST_PROJECTS, Map.of());
+    calls.put(McpManageTools.CREATE_PROJECT, Map.of("name", "new " + managed));
+    calls.put(
+        McpManageTools.CREATE_ENVIRONMENT, Map.of("project", "sales", "name", "dev " + managed));
+    calls.put(
+        McpManageTools.SET_VARIABLES,
+        Map.of(
+            "environment",
+            "sales-dev",
+            "variables",
+            List.of(Map.of("name", "DB_PASSWORD", "description", "Of the user etl"))));
+    calls.put(McpManageTools.LIST_PLUGINS, Map.of());
+    calls.put(McpManageTools.INSTALL_PLUGIN, Map.of("plugin", "hop-tech-parquet"));
     return calls;
   }
 

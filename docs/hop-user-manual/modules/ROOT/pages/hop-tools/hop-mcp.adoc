@@ -23,6 +23,7 @@ under the License.
 
 `hop mcp` fills a knowledge store with what an AI assistant needs to know about Hop and about a project: the transform, action and metadata types of the Hop installation, and the pipelines, workflows, metadata and variable names of the project, with how they refer to each other.
 `hop mcp serve` is an MCP (Model Context Protocol) server that reads that store to answer an assistant's questions, over stdin and stdout or over HTTP with OAuth access tokens, and can let the assistant propose changes to the project's pipelines and workflows for a person to review, and apply the ones the person agrees to.
+It can also let the assistant create projects and environments, and install plugins.
 
 The MCP plugin is not part of the standard Hop client, so `hop mcp` only exists once the plugin is installed from the xref:hop-tools/hop-marketplace.adoc[marketplace].
 
@@ -136,6 +137,7 @@ The scopes of the token decide which tools the caller sees and may call, within 
 |Propose tools|`hop.propose`
 |Apply tools|`hop.apply`
 |Run tools|`hop.run`
+|Manage tools|`hop.manage`
 |===
 
 Over HTTP every caller has its own proposals: `get_proposal` and `list_proposals` only return the proposals the caller made, and `apply_proposal` and `reject_proposal` only take those, by the subject of its access token (`sub`, or `client_id` or `azp` when there is none).
@@ -210,11 +212,17 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Run tools|`stop_execution`|Stops an execution the caller started.
 |Run tools|`verify_file`|Verifies a pipeline or workflow of the project, as the _Verify_ button of Hop GUI does. See <<_verifying_a_file>>.
 |Run tools|`test_connection`|Tests a database connection, Hop server or execution information location of the project. See <<_testing_a_connection>>.
+|Manage tools|`list_projects`|Lists the projects of the Hop installation, with their home folder, their parent project, the names of their variables and their environments, and the folder new projects go in. See <<_projects_environments_and_plugins>>.
+|Manage tools|`create_project`|Creates a project in the standard projects folder, with its variables.
+|Manage tools|`create_environment`|Creates an environment of a project, with its variables in a file next to the project folder.
+|Manage tools|`set_variables`|Sets, describes or removes variables of a project or of an environment.
+|Manage tools|`list_plugins`|Lists the plugins that the xref:hop-tools/hop-marketplace.adoc[marketplace] offers, and which are installed.
+|Manage tools|`install_plugin`|Installs one of those plugins.
 |===
 
-*Read tools* is on by default, *Propose tools*, *Apply tools* and *Run tools* are off.
+*Read tools* is on by default, *Propose tools*, *Apply tools*, *Run tools* and *Manage tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
-The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `get_execution_log` and `lint_file` are read-only; `apply_proposal` is the only tool that writes to the project itself.
+The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `get_execution_log`, `lint_file`, `list_projects` and `list_plugins` are read-only; `apply_proposal` is the only tool that writes to the files of the project, and the other manage tools are the only ones that change the Hop installation.
 What `start_execution` starts can do anything Hop can.
 `verify_file` and `test_connection` run no pipeline or workflow, but reach the systems those use.
 
@@ -863,6 +871,73 @@ One proposal is applied at a time, and the file is checked right before it is wr
 
 An applied or rejected proposal is forgotten, and Hop logs its id, the caller over HTTP, and the file.
 
+=== Projects, environments and plugins
+
+With *Manage tools* on, a client can set up the Hop installation for a person: a new project, its environments and their variables, and a plugin that a pipeline needs.
+These tools change the installation right away, for everyone who uses it, not only the project that is served.
+The server tells clients to call them only once the person agreed.
+
+A client gives names, never a folder, a file or the address of a repository:
+
+* A new project goes in the *Standard projects folder* of the projects plugin.
+Without one, `create_project` creates nothing: set it in Hop GUI, in Configuration → *Plugins* → *Projects*, or with xref:hop-tools/hop-conf/hop-conf.adoc[hop conf]:
++
+[source,bash]
+----
+hop conf --standard-projects-folder=/home/me/hop-projects
+----
+* The variables of an environment go in the file that Hop GUI proposes too: next to the project folder, so that they stay out of the version control of the project.
+* A plugin is one that the marketplace offers: an optional plugin of Hop, in the version of this Hop, or one of a repository that a person added to the marketplace and set to be browsed.
+Any other is refused.
+
+For example, `create_environment` with a password that isn't given:
+
+[source,json]
+----
+{
+  "project": "sales",
+  "name": "sales-development",
+  "purpose": "Development",
+  "variables": [
+    { "name": "DB_HOST", "value": "10.0.0.7" },
+    { "name": "DB_PASSWORD", "description": "The password of the user etl" }
+  ]
+}
+----
+
+returns:
+
+[source,json]
+----
+{
+  "environment": "sales-development",
+  "project": "sales",
+  "configFile": "/home/me/hop-projects/sales-development-config.json",
+  "variables": ["DB_HOST", "DB_PASSWORD"],
+  "toFillIn": ["DB_PASSWORD"],
+  "serve": "hop mcp serve -n default -e sales-development",
+  "note": "If Hop GUI is open, restart it before you do anything else in it: it holds the projects and environments it started with, and saves those."
+}
+----
+
+No secret passes through the server, and so through the assistant.
+A value is refused when the name of its variable, or the value itself, matches one of the *Redact patterns*, unless it only refers to other variables, such as `+${VAULT_PASSWORD}+`.
+The variable is created without a value: `toFillIn` names it, and a person fills it in, in `configFile` or in Hop GUI.
+The values that variables have are never returned.
+
+`create_project` and `create_environment` create what isn't there yet.
+A name that is taken, a folder that has files, and a file that exists are refused, and when something fails halfway, what the call made is removed.
+No tool removes a project, an environment or a plugin.
+
+The server stays with the project it was started for.
+To work on the new one, add the command in `serve` to the MCP client.
+The new project can be served with the same MCP configuration, as it inherits it from its parent project, or gets a copy of it and of the knowledge store it names.
+
+Hop GUI reads the projects and environments when it starts and saves them all, so restart it when it is open: what was created here would be gone from its list otherwise.
+A plugin is loaded when Hop starts: restart the server, and Hop GUI.
+
+Hop logs each project, environment and plugin that is created or installed.
+
 === Redaction
 
 A harvest stores no values, and the server redacts what it serves on top of that:
@@ -903,6 +978,7 @@ What each scope gives:
 `verify_file` and `test_connection` tell what those systems answer, which can quote settings.
 With *Propose tools* and *Apply tools* on as well, the client can write what it runs.
 That gives it the same access as someone who works in Hop GUI on this machine, also to secrets that no tool shows.
+* *Manage tools*: the names, folders and environments of every project of the installation, the names of their variables, and changes to the installation. A plugin is code that Hop runs from then on. The client can only choose among the plugins that the marketplace offers: with these tools on, only add repositories you trust.
 
 The files of the project are named by a path relative to the project home.
 A path that starts with `/`, holds `:`, `${` or a segment that starts with `.` (such as `..` or a hidden folder), or matches *Excluded files*, is refused by every tool, as is the name of a metadata object that would leave its folder.
@@ -930,6 +1006,8 @@ The instructions ask the agent to apply one only once its user agreed, but Hop c
 Leave *Apply tools* off for an agent that works on a project others can edit: a person then makes each change they agree with, for example in Hop GUI.
 * Nothing is run without the *Run tools*, which are off by default, and only files that are in the project: a proposal can't be started before it is applied.
 Leave them off too for such an agent, or use a project that only has connections it may use.
+* The installation doesn't change without the *Manage tools*, which are off by default.
+Turn them on in an MCP configuration of its own, for when there is something to set up, and leave them off in the one for daily work.
 * Over HTTP each caller only sees and applies its own proposals.
 * The tools of other plugins run in Hop, with the rights of Hop, as every plugin does: the server limits what they return and propose, not what their code does.
 Install only plugins you trust.

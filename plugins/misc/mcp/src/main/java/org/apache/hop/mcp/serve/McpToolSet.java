@@ -49,7 +49,8 @@ import org.apache.hop.metadata.api.IHopMetadataProvider;
  * need a project, and the apply scope needs the propose scope. {@code getScopes()} gives the scopes
  * that are served. Only the read tools of a harvest (list_nodes, get_node, search_nodes) need a
  * knowledge store: without one, the read scope offers get_metadata_schema, and in a project
- * validate_file, list_executions and get_execution.
+ * validate_file, list_executions and get_execution. The manage scope needs no project: its tools
+ * change the Hop installation.
  *
  * <p>With the run scope, close the tool set when you are done: that stops what it still runs.
  */
@@ -64,6 +65,7 @@ public final class McpToolSet implements AutoCloseable {
   private final McpProposeTools proposeTools;
   private final McpApplyTools applyTools;
   private final McpRunTools runTools;
+  private final McpManageTools manageTools;
 
   /**
    * @param scopes the scopes to serve
@@ -73,14 +75,16 @@ public final class McpToolSet implements AutoCloseable {
    *     validate and write are relative to it
    * @param variables what resolves the variables in the files of the project
    * @param metadataProvider the metadata of the project
+   * @param configurationName the name of the MCP configuration that is served, for the manage tools
+   *     to give a new project; null for none
    * @param excludedFiles the files, relative to the project home, that the tools don't touch; null
    *     for none
    * @param redactor what keeps secrets out; null for the default redaction patterns
    * @param proposals where the proposals are kept; null for a new store with the default expiry
    * @param knowledgeStore the knowledge store a harvest wrote, or null to leave the tools of the
    *     harvest out. The caller opens and closes it.
-   * @param log where applied proposals, and what is started and stopped, are logged; null for the
-   *     general log channel
+   * @param log where applied proposals, what is started and stopped, and changes to the Hop
+   *     installation, are logged; null for the general log channel
    * @param agentTools the agent tools to serve next to the server's own; null for those of this
    *     plugin and every other plugin in the plugin registry (see {@link McpAgentTools})
    */
@@ -91,6 +95,7 @@ public final class McpToolSet implements AutoCloseable {
       String projectHome,
       IVariables variables,
       IHopMetadataProvider metadataProvider,
+      String configurationName,
       Pattern excludedFiles,
       McpRedactor redactor,
       McpProposals proposals,
@@ -148,6 +153,10 @@ public final class McpToolSet implements AutoCloseable {
                 McpRunTools.START_WAIT,
                 executionTools)
             : null;
+    manageTools =
+        asked.contains(McpScope.MANAGE)
+            ? new McpManageTools(variables, metadataProvider, configurationName, redacting, logging)
+            : null;
     if (asked.contains(McpScope.READ)) {
       // Files are validated only in a project: their paths are relative to its home
       McpValidateTools validateTools =
@@ -180,6 +189,9 @@ public final class McpToolSet implements AutoCloseable {
     if (runTools != null) {
       served.add(McpScope.RUN);
     }
+    if (manageTools != null) {
+      served.add(McpScope.MANAGE);
+    }
     this.scopes = Collections.unmodifiableSet(served);
   }
 
@@ -197,6 +209,9 @@ public final class McpToolSet implements AutoCloseable {
     }
     if (runTools != null) {
       tools.addAll(runTools.specifications(jsonMapper));
+    }
+    if (manageTools != null) {
+      tools.addAll(manageTools.specifications(jsonMapper));
     }
     return tools;
   }
@@ -218,6 +233,9 @@ public final class McpToolSet implements AutoCloseable {
     }
     if (runTools != null) {
       tools.put(McpScope.RUN, new McpCallerRunTools(runTools, jsonMapper));
+    }
+    if (manageTools != null) {
+      tools.put(McpScope.MANAGE, McpCallerTools.shared(manageTools.specifications(jsonMapper)));
     }
     return tools;
   }

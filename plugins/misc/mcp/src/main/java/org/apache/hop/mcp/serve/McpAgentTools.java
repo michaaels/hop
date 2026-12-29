@@ -43,8 +43,8 @@ import org.apache.hop.core.plugins.PluginRegistry;
 /**
  * The agent tools {@code hop mcp serve} serves next to its own: the tools of this plugin that are
  * agent tools, {@code get_documentation}, {@code get_metadata_schema}, {@code
- * propose_metadata_object} and {@code propose_metadata_change}, and those of other plugins (see {@link
- * org.apache.hop.agent.plugin.AgentToolPluginType}).
+ * propose_metadata_object} and {@code propose_metadata_change}, and those of other plugins (see
+ * {@link org.apache.hop.agent.plugin.AgentToolPluginType}).
  *
  * <p>The server keeps its rules for them as for its own tools: a tool is served only in its scope,
  * every result and error is redacted, a result of project text is wrapped as project data, the
@@ -71,7 +71,13 @@ public final class McpAgentTools {
           McpFileTools.GET_ACTION,
           McpFileTools.GET_METADATA_OBJECT,
           McpApplyTools.APPLY_PROPOSAL,
-          McpApplyTools.REJECT_PROPOSAL);
+          McpApplyTools.REJECT_PROPOSAL,
+          McpManageTools.LIST_PROJECTS,
+          McpManageTools.CREATE_PROJECT,
+          McpManageTools.CREATE_ENVIRONMENT,
+          McpManageTools.SET_VARIABLES,
+          McpManageTools.LIST_PLUGINS,
+          McpManageTools.INSTALL_PLUGIN);
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 

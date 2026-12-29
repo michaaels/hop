@@ -165,12 +165,14 @@ class McpToolSetTest {
             project(ALL).projectName(null).build(),
             project(ALL).projectHome(null).build(),
             project(ALL).projectHome(" ").build())) {
-      assertEquals(Set.of(McpScope.READ), toolSet.getScopes());
+      // The manage scope changes the Hop installation, so it needs none
+      assertEquals(Set.of(McpScope.READ, McpScope.MANAGE), toolSet.getScopes());
       List<String> names = names(toolSet.tools(server.getJsonMapper()));
       assertFalse(names.contains(McpProposeTools.PROPOSE_PIPELINE_CHANGE), names::toString);
       assertFalse(names.contains(McpValidateTools.VALIDATE_FILE), names::toString);
       assertFalse(names.contains(McpExecutionTools.LIST_EXECUTIONS), names::toString);
       assertFalse(names.contains(McpRunTools.START_EXECUTION), names::toString);
+      assertTrue(names.contains(McpManageTools.CREATE_PROJECT), names::toString);
     }
   }
 
@@ -214,6 +216,7 @@ class McpToolSetTest {
     assertTrue(instructions.startsWith("Knowledge about Apache Hop"), instructions);
     assertTrue(instructions.contains(McpApplyTools.APPLY_PROPOSAL), instructions);
     assertTrue(instructions.contains(McpRunTools.START_EXECUTION), instructions);
+    assertTrue(instructions.contains("Never ask for a password"), instructions);
   }
 
   @Test

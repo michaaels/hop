@@ -36,7 +36,10 @@ public enum McpScope {
   APPLY("hop.apply"),
 
   /** Start pipelines and workflows of the active project, and stop those that were started. */
-  RUN("hop.run");
+  RUN("hop.run"),
+
+  /** Change the Hop installation: create projects and environments, and install plugins. */
+  MANAGE("hop.manage");
 
   private final String tokenScope;
 
