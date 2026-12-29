@@ -66,6 +66,9 @@ import org.apache.hop.workflow.engines.local.LocalWorkflowRunConfiguration;
  * <p>A flow does whatever Hop can: it writes data, and runs SQL, scripts and programs. How it went
  * is read from the execution information location its run configuration names, with the tools of
  * {@link McpExecutionTools}, so nothing is started without one.
+ *
+ * <p>The scope also has the tools of {@link McpCheckTools}, which run nothing but reach the same
+ * systems.
  */
 public final class McpRunTools implements AutoCloseable {
   public static final String START_EXECUTION = "start_execution";
@@ -92,6 +95,7 @@ public final class McpRunTools implements AutoCloseable {
   private final ILogChannel log;
   private final Duration startWait;
   private final McpRuns runs;
+  private final McpCheckTools checks;
   private final String owner;
 
   /**
@@ -130,6 +134,14 @@ public final class McpRunTools implements AutoCloseable {
         log,
         startWait,
         new McpRuns(log),
+        new McpCheckTools(
+            projectHome,
+            excludedFiles,
+            variables,
+            metadataProvider,
+            redactor,
+            log,
+            McpCheckTools.WAIT),
         null);
   }
 
@@ -142,6 +154,7 @@ public final class McpRunTools implements AutoCloseable {
       ILogChannel log,
       Duration startWait,
       McpRuns runs,
+      McpCheckTools checks,
       String owner) {
     this.projectHome = projectHome;
     this.excludedFiles = excludedFiles;
@@ -151,6 +164,7 @@ public final class McpRunTools implements AutoCloseable {
     this.log = log;
     this.startWait = startWait;
     this.runs = runs;
+    this.checks = checks;
     this.owner = owner;
   }
 
@@ -169,6 +183,7 @@ public final class McpRunTools implements AutoCloseable {
         log,
         startWait,
         runs,
+        checks,
         owner);
   }
 
@@ -180,6 +195,12 @@ public final class McpRunTools implements AutoCloseable {
 
   /** The tools. */
   public List<SyncToolSpecification> specifications(McpJsonMapper jsonMapper) {
+    List<SyncToolSpecification> specifications = new ArrayList<>(runSpecifications(jsonMapper));
+    specifications.addAll(checks.specifications(jsonMapper, owner));
+    return specifications;
+  }
+
+  private List<SyncToolSpecification> runSpecifications(McpJsonMapper jsonMapper) {
     return List.of(
         McpTools.projectSpecification(
             jsonMapper,
@@ -228,22 +249,10 @@ public final class McpRunTools implements AutoCloseable {
   }
 
   Map<String, Object> startExecution(Map<String, Object> arguments) throws HopException {
-    String path = McpTools.text(arguments, PATH);
-    boolean pipeline = Strings.CI.endsWith(path.trim(), McpProposeTools.PIPELINE_EXTENSION);
-    if (!pipeline && !Strings.CI.endsWith(path.trim(), McpProposeTools.WORKFLOW_EXTENSION)) {
-      throw new IllegalArgumentException(
-          NOTHING_STARTED + "'" + path + "' is no pipeline (.hpl) or workflow (.hwf)");
-    }
     McpProposeTools.ProjectFile file =
-        McpProposeTools.projectFile(projectHome, excludedFiles, variables, path, null);
-    try {
-      if (!file.file().isFile()) {
-        throw new IllegalArgumentException(
-            NOTHING_STARTED + "the project has no file '" + file.path() + "'");
-      }
-    } catch (FileSystemException e) {
-      throw new HopException("Unable to read '" + file.path() + "'", e);
-    }
+        existingFile(
+            projectHome, excludedFiles, variables, McpTools.text(arguments, PATH), NOTHING_STARTED);
+    boolean pipeline = isPipeline(file.path());
     Map<String, String> parameters = parameters(arguments);
     String filename = HopVfs.getFilename(file.file());
     RunConfiguration configuration;
@@ -311,6 +320,36 @@ public final class McpRunTools implements AutoCloseable {
     result.put(ID, id);
     result.put(RUNNING, !ended);
     return result;
+  }
+
+  /**
+   * A pipeline or workflow of the project.
+   *
+   * @param refusal what a message starts with when there is no such file
+   */
+  static McpProposeTools.ProjectFile existingFile(
+      String projectHome, Pattern excludedFiles, IVariables variables, String path, String refusal)
+      throws HopException {
+    if (!isPipeline(path)
+        && !Strings.CI.endsWith(path.trim(), McpProposeTools.WORKFLOW_EXTENSION)) {
+      throw new IllegalArgumentException(
+          refusal + "'" + path + "' is no pipeline (.hpl) or workflow (.hwf)");
+    }
+    McpProposeTools.ProjectFile file =
+        McpProposeTools.projectFile(projectHome, excludedFiles, variables, path, null);
+    try {
+      if (!file.file().isFile()) {
+        throw new IllegalArgumentException(
+            refusal + "the project has no file '" + file.path() + "'");
+      }
+    } catch (FileSystemException e) {
+      throw new HopException("Unable to read '" + file.path() + "'", e);
+    }
+    return file;
+  }
+
+  static boolean isPipeline(String path) {
+    return Strings.CI.endsWith(path.trim(), McpProposeTools.PIPELINE_EXTENSION);
   }
 
   /** The values for parameters, as texts. */
