@@ -303,11 +303,13 @@ class McpAgentToolsTest {
             McpProposeTools.PROPOSE_PIPELINE_CHANGE,
             McpProposeTools.PROPOSE_WORKFLOW_CHANGE,
             "add_note",
+            McpMetadataChanges.PROPOSE_METADATA_CHANGE,
             McpMetadataTools.PROPOSE_METADATA_OBJECT,
             McpProposeTools.GET_PROPOSAL,
             McpProposeTools.LIST_PROPOSALS,
             McpFileTools.GET_TRANSFORM,
             McpFileTools.GET_ACTION,
+            McpFileTools.GET_METADATA_OBJECT,
             McpExecutionTools.GET_EXECUTION_LOG),
         propose);
     assertFalse(names(scopes.get(McpScope.APPLY).definitions()).contains("add_note"));
@@ -362,6 +364,7 @@ class McpAgentToolsTest {
         List.of(
             McpMetadataTools.GET_METADATA_SCHEMA,
             "leaky_read",
+            McpMetadataChanges.PROPOSE_METADATA_CHANGE,
             McpMetadataTools.PROPOSE_METADATA_OBJECT),
         agentTools.names());
     assertTrue(
