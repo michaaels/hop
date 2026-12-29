@@ -112,6 +112,11 @@ public final class McpToolSet implements AutoCloseable {
             ? EnumSet.noneOf(McpScope.class)
             : EnumSet.copyOf(scopes);
 
+    // One for every scope: what the run tools send to a Hop server, the others can read
+    McpExecutionTools executionTools =
+        project
+            ? new McpExecutionTools(home, excludedFiles, variables, metadataProvider, redacting)
+            : null;
     if (asked.contains(McpScope.PROPOSE) && project) {
       proposeTools =
           new McpProposeTools(
@@ -122,7 +127,8 @@ public final class McpToolSet implements AutoCloseable {
               redacting,
               proposals == null ? new McpProposals(null) : proposals,
               this.projectName,
-              agents);
+              agents,
+              executionTools);
     } else {
       proposeTools = null;
     }
@@ -132,7 +138,15 @@ public final class McpToolSet implements AutoCloseable {
             : null;
     runTools =
         asked.contains(McpScope.RUN) && project
-            ? new McpRunTools(home, excludedFiles, variables, metadataProvider, redacting, logging)
+            ? new McpRunTools(
+                home,
+                excludedFiles,
+                variables,
+                metadataProvider,
+                redacting,
+                logging,
+                McpRunTools.START_WAIT,
+                executionTools)
             : null;
     if (asked.contains(McpScope.READ)) {
       // Files are validated only in a project: their paths are relative to its home
@@ -142,7 +156,13 @@ public final class McpToolSet implements AutoCloseable {
               : null;
       readTools =
           new McpReadTools(
-              knowledgeStore, this.projectName, redacting, metadataProvider, validateTools, agents);
+              knowledgeStore,
+              this.projectName,
+              redacting,
+              metadataProvider,
+              validateTools,
+              agents,
+              executionTools);
     } else {
       readTools = null;
     }

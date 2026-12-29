@@ -72,8 +72,8 @@ limitations under the License.
 # apply tools write a proposal unless its file changed since and reject one without writing, that a
 # configuration without any scope offers no tools, that get_node tells whether a file changed or is
 # gone since the harvest, that the read tools tell how a pipeline ran and the propose tools give its
-# log, that the run tools start and stop a pipeline and a workflow, and that the server ends when the
-# client closes stdin, along with what it still runs.
+# log, that the run tools start and stop a pipeline and a workflow, here and on a Hop server, and that
+# the server ends when the client closes stdin, along with what it still runs.
 #
 # Note on ${} below: Hop resolves its own variables in this script before running it, so only Hop
 # variables are written with braces. Shell variables are written without them.
@@ -167,6 +167,17 @@ echo "=== serve with the run tools ==="
 if ! python3 "$PROJECT_DIR/serve/mcp-stdio-client.py" run -- "$HOP_CLI" mcp serve -n run -j default; then
   failures=$((failures + 1))
 fi
+
+echo "=== serve with the run tools and a Hop server ==="
+"$HOP_CLI" server 127.0.0.1 18690 -j default &gt; "$PROJECT_DIR/output/hop-server.log" 2&gt;&amp;1 &amp;
+server_pid=$!
+if ! python3 "$PROJECT_DIR/serve/mcp-stdio-client.py" run-on-server -- "$HOP_CLI" mcp serve -n run -j default; then
+  echo "--- output of the Hop server ---"
+  tail -50 "$PROJECT_DIR/output/hop-server.log"
+  failures=$((failures + 1))
+fi
+kill $server_pid
+wait $server_pid
 
 echo "=== serve after files changed since the harvest ==="
 rm -rf "$PROJECT_DIR/output/stale"

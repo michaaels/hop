@@ -414,7 +414,7 @@ Its secrets are masked, see <<_redaction>>.
 === Starting and stopping executions
 
 With *Run tools* on, a client can start a pipeline or workflow of the project with `start_execution`, for example to see whether a fix works.
-It runs in the process of `hop mcp serve`, as `hop run` would run it, from the file as it is now:
+It runs as `hop run` would run it, from the file as it is now:
 
 [source,json]
 ----
@@ -426,7 +426,8 @@ It runs in the process of `hop mcp serve`, as `hop run` would run it, from the f
 ----
 
 `runConfiguration` is the name of a xref:pipeline/pipeline-run-configurations/pipeline-run-configurations.adoc[pipeline] or xref:workflow/workflow-run-configurations/workflow-run-configurations.adoc[workflow run configuration] of the project; left out, it is the default one.
-It has to use the local engine, and to name an xref:metadata-types/execution-information-location.adoc[execution information location]: that is where `get_execution` reads how it went.
+It has to use the local or the remote engine, and to name an xref:metadata-types/execution-information-location.adoc[execution information location]: that is where `get_execution` reads how it went.
+With the local engine it runs in the process of `hop mcp serve`, with the remote one <<_on_a_hop_server,on a Hop server>>.
 `parameters` are values for parameters the file declares.
 The execution gets the variables of the project, as in Hop GUI.
 
@@ -456,6 +457,42 @@ Hop logs who started and stopped what.
 
 Excluded files can't be started.
 A workflow that is started can still start one that is excluded: what a file does is up to the file.
+
+==== On a Hop server
+
+A run configuration with the xref:pipeline/pipeline-run-configurations/native-remote-pipeline-engine.adoc[remote engine] runs a pipeline or workflow on a xref:hop-server/index.adoc[Hop server].
+Two locations matter then:
+
+* The run configuration that is used on the server names the one the server records in.
+* The remote run configuration names the one `hop mcp serve` reads.
+It has to show what the server records.
+That can be the same location, such as a database that both reach, or a _Remote location_ that asks the server for its own.
+
+For example, the server records in `server-audit`, a _Caching File location_ on its disk, and this project reads that through `audit-of-server`:
+
+[options="header",cols="2,3,3"]
+|===
+|Metadata|Name|Settings
+
+|Execution information location|`server-audit`|Caching File location, in a folder of the server.
+The server needs it in its own metadata as well.
+|Execution information location|`audit-of-server`|Remote location: the Hop server, and `server-audit`
+|Run configuration|`local-on-server`|Local engine, records in `server-audit`
+|Run configuration|`server`|Remote engine: the Hop server, and `local-on-server`. Its execution information location is `audit-of-server`
+|===
+
+`start_execution` with `server` then starts it on the Hop server.
+Hop sends the server the pipeline or workflow, the metadata of the project and its variables, passwords included.
+Before that, `start_execution` checks that the server answers and that the location can be read.
+When the location doesn't show the execution within 30 seconds, it is stopped, as nothing would tell how it went.
+
+A Hop server doesn't know which file it was sent.
+So when files are excluded, `list_executions` and `get_execution` only serve what this `hop mcp serve` started there since it runs.
+A Hop server older than 2.21 records what it runs as if something else had started it: `list_executions` only lists that with `children`.
+
+When the server can't be reached for a while, `hop mcp serve` keeps asking it for up to 10 minutes, and a stop is asked for again until it arrives.
+When `hop mcp serve` ends, it stops what still runs on the server too.
+When it is killed, that goes on there.
 
 === Property keys of a plugin
 
@@ -654,7 +691,7 @@ What each scope gives:
 * *Read tools*: the names, descriptions and types the harvest stored, the schemas of the metadata types, what `validate_file` finds in a file of the project, and when its pipelines and workflows ran, with their status, row counts and the kind of a failure. No settings of transforms or actions.
 * *Propose tools*: the settings of pipelines and workflows as well, such as SQL and URLs, in diffs, proposals and the XML of `get_transform` and `get_action`, and in the findings of `lint_file`, which can quote a setting, and what their executions logged, which can hold data. Nothing is written, and nothing a proposal holds is run.
 * *Apply tools*: `apply_proposal` writes a proposal to the project.
-* *Run tools*: whatever the pipelines and workflows of the project do, on this machine and with the variables of the project, passwords included: write data, run SQL, scripts and programs, and reach other systems.
+* *Run tools*: whatever the pipelines and workflows of the project do, on this machine or a Hop server of the project, and with the variables of the project, passwords included: write data, run SQL, scripts and programs, and reach other systems.
 With *Propose tools* and *Apply tools* on as well, the client can write what it runs.
 That gives it the same access as someone who works in Hop GUI on this machine, also to secrets that no tool shows.
 

@@ -161,6 +161,31 @@ public final class McpProposeTools {
       McpProposals proposals,
       String projectName,
       McpAgentTools agentTools) {
+    this(
+        projectHome,
+        excludedFiles,
+        variables,
+        metadataProvider,
+        redactor,
+        proposals,
+        projectName,
+        agentTools,
+        new McpExecutionTools(projectHome, excludedFiles, variables, metadataProvider, redactor));
+  }
+
+  /**
+   * @param executionTools what reads the executions of the active project
+   */
+  McpProposeTools(
+      String projectHome,
+      Pattern excludedFiles,
+      IVariables variables,
+      IHopMetadataProvider metadataProvider,
+      McpRedactor redactor,
+      McpProposals proposals,
+      String projectName,
+      McpAgentTools agentTools,
+      McpExecutionTools executionTools) {
     this.projectName = projectName;
     this.agentTools = agentTools;
     this.projectHome = projectHome;
@@ -172,8 +197,7 @@ public final class McpProposeTools {
     this.proposals = proposals;
     this.fileTools =
         new McpFileTools(projectHome, excludedFiles, variables, metadataProvider, redactor);
-    this.executionTools =
-        new McpExecutionTools(projectHome, excludedFiles, variables, metadataProvider, redactor);
+    this.executionTools = executionTools;
     this.owner = null;
   }
 

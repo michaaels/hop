@@ -33,6 +33,7 @@ import org.apache.commons.lang3.Strings;
 import org.apache.commons.vfs2.FileSystemException;
 import org.apache.hop.core.Result;
 import org.apache.hop.core.exception.HopException;
+import org.apache.hop.core.failure.FailureClassifier;
 import org.apache.hop.core.logging.ILogChannel;
 import org.apache.hop.core.logging.LogLevel;
 import org.apache.hop.core.logging.LoggingObjectType;
@@ -45,23 +46,30 @@ import org.apache.hop.execution.ExecutionInfoLocation;
 import org.apache.hop.metadata.api.IHopMetadata;
 import org.apache.hop.metadata.api.IHopMetadataProvider;
 import org.apache.hop.pipeline.PipelineMeta;
+import org.apache.hop.pipeline.config.IPipelineEngineRunConfiguration;
 import org.apache.hop.pipeline.config.PipelineRunConfiguration;
 import org.apache.hop.pipeline.engine.IPipelineEngine;
 import org.apache.hop.pipeline.engine.PipelineEngineFactory;
 import org.apache.hop.pipeline.engines.local.LocalPipelineRunConfiguration;
+import org.apache.hop.pipeline.engines.remote.RemotePipelineRunConfiguration;
+import org.apache.hop.server.HopServerMeta;
+import org.apache.hop.server.IRemoteCapableRunConfiguration;
 import org.apache.hop.workflow.IActionListener;
 import org.apache.hop.workflow.WorkflowMeta;
 import org.apache.hop.workflow.action.ActionMeta;
 import org.apache.hop.workflow.action.IAction;
+import org.apache.hop.workflow.config.IWorkflowEngineRunConfiguration;
 import org.apache.hop.workflow.config.WorkflowRunConfiguration;
 import org.apache.hop.workflow.engine.IWorkflowEngine;
 import org.apache.hop.workflow.engine.WorkflowEngineFactory;
 import org.apache.hop.workflow.engines.local.LocalWorkflowRunConfiguration;
+import org.apache.hop.workflow.engines.remote.RemoteWorkflowRunConfiguration;
+import org.apache.hop.www.RemoteHopServer;
 
 /**
  * The tools of the {@code run} scope: start_execution runs a pipeline or workflow of the active
- * project in this process, as {@code hop run} does, and stop_execution stops one that the same
- * caller started.
+ * project as {@code hop run} does, in this process or on a Hop server, and stop_execution stops one
+ * that the same caller started.
  *
  * <p>A flow does whatever Hop can: it writes data, and runs SQL, scripts and programs. How it went
  * is read from the execution information location its run configuration names, with the tools of
@@ -77,6 +85,9 @@ public final class McpRunTools implements AutoCloseable {
   /** How long a call waits until an execution has stopped. */
   static final Duration STOP_WAIT = Duration.ofSeconds(10);
 
+  /** How long a call waits for the end of an execution that couldn't start, to say so. */
+  private static final Duration SETTLE_WAIT = Duration.ofMillis(100);
+
   private static final String ID = "id";
   private static final String PATH = "path";
   private static final String RUN_CONFIGURATION = "runConfiguration";
@@ -91,6 +102,7 @@ public final class McpRunTools implements AutoCloseable {
   private final McpRedactor redactor;
   private final ILogChannel log;
   private final Duration startWait;
+  private final McpExecutionTools executions;
   private final McpRuns runs;
   private final String owner;
 
@@ -110,9 +122,22 @@ public final class McpRunTools implements AutoCloseable {
       IHopMetadataProvider metadataProvider,
       McpRedactor redactor,
       ILogChannel log) {
-    this(projectHome, excludedFiles, variables, metadataProvider, redactor, log, START_WAIT);
+    this(
+        projectHome,
+        excludedFiles,
+        variables,
+        metadataProvider,
+        redactor,
+        log,
+        START_WAIT,
+        new McpExecutionTools(projectHome, excludedFiles, variables, metadataProvider, redactor));
   }
 
+  /**
+   * @param startWait how long a call waits until an execution is recorded, and twice as long for
+   *     one on a Hop server
+   * @param executions what finds the executions of a Hop server, and serves them
+   */
   McpRunTools(
       String projectHome,
       Pattern excludedFiles,
@@ -120,7 +145,8 @@ public final class McpRunTools implements AutoCloseable {
       IHopMetadataProvider metadataProvider,
       McpRedactor redactor,
       ILogChannel log,
-      Duration startWait) {
+      Duration startWait,
+      McpExecutionTools executions) {
     this(
         projectHome,
         excludedFiles,
@@ -129,6 +155,7 @@ public final class McpRunTools implements AutoCloseable {
         redactor,
         log,
         startWait,
+        executions,
         new McpRuns(log),
         null);
   }
@@ -141,6 +168,7 @@ public final class McpRunTools implements AutoCloseable {
       McpRedactor redactor,
       ILogChannel log,
       Duration startWait,
+      McpExecutionTools executions,
       McpRuns runs,
       String owner) {
     this.projectHome = projectHome;
@@ -150,6 +178,7 @@ public final class McpRunTools implements AutoCloseable {
     this.redactor = redactor;
     this.log = log;
     this.startWait = startWait;
+    this.executions = executions;
     this.runs = runs;
     this.owner = owner;
   }
@@ -168,6 +197,7 @@ public final class McpRunTools implements AutoCloseable {
         redactor,
         log,
         startWait,
+        executions,
         runs,
         owner);
   }
@@ -189,9 +219,10 @@ public final class McpRunTools implements AutoCloseable {
                 + " start one the person asked for or agreed to. Returns the id of the execution"
                 + " without waiting for its end; get_execution tells how it goes. 'running' is"
                 + " false when it has ended already, such as when it couldn't start. Hop records it"
-                + " in the execution information location its run configuration has to name. You can"
-                + " have %d executions running at the same time, and this server stops them when it"
-                    .formatted(McpRuns.MAX_RUNNING)
+                + " in the execution information location its run configuration has to name. One"
+                + " with the remote engine runs it on a Hop server, which is sent the metadata and"
+                + " the variables of the project. You can have %d executions running at the same"
+                + " time, and this server stops them when it".formatted(McpRuns.MAX_RUNNING)
                 + " ends.",
             """
             {"type": "object",
@@ -252,12 +283,12 @@ public final class McpRunTools implements AutoCloseable {
       configuration =
           runConfiguration(
               arguments, PipelineRunConfiguration.class, McpRunTools::describe, "pipeline");
-      engine = pipelineEngine(filename, configuration.name(), parameters);
+      engine = pipelineEngine(filename, configuration, parameters);
     } else {
       configuration =
           runConfiguration(
               arguments, WorkflowRunConfiguration.class, McpRunTools::describe, "workflow");
-      engine = workflowEngine(filename, configuration.name(), parameters);
+      engine = workflowEngine(filename, configuration, parameters);
     }
 
     String type = pipeline ? McpProposeTools.TYPE_PIPELINE : McpProposeTools.TYPE_WORKFLOW;
@@ -266,15 +297,12 @@ public final class McpRunTools implements AutoCloseable {
             owner,
             type + " '" + file.path() + "' with run configuration '" + configuration.name() + "'",
             engine);
-    boolean recorded = run.awaitRecorded(startWait);
+    // A server has to be reached first, and can be slower
+    Duration wait = configuration.remote() == null ? startWait : startWait.multipliedBy(2);
+    boolean recorded = run.awaitRecorded(wait);
     if (run.id() == null) {
-      // It hangs before Hop gave it an id, such as on a location that doesn't answer
       run.stop();
-      throw new HopException(
-          "The "
-              + type
-              + (recorded ? " couldn't be started" : " didn't get going, so it is stopped")
-              + ": the log of this server says why");
+      throw notStarted(run, type, configuration, wait);
     }
     log.logBasic("Started " + run);
     Map<String, Object> result = new LinkedHashMap<>();
@@ -283,7 +311,7 @@ public final class McpRunTools implements AutoCloseable {
     result.put("type", type);
     result.put(PATH, file.path());
     result.put(RUN_CONFIGURATION, configuration.name());
-    result.put(RUNNING, !run.hasEnded());
+    result.put(RUNNING, !run.awaitEnd(SETTLE_WAIT));
     if (!recorded) {
       result.put(
           "note",
@@ -291,6 +319,38 @@ public final class McpRunTools implements AutoCloseable {
               + " that is done");
     }
     return result;
+  }
+
+  /** Why there is no execution to follow, without what the settings say. */
+  private static HopException notStarted(
+      McpRuns.Run run, String type, RunConfiguration configuration, Duration wait) {
+    Throwable failure = run.failure();
+    if (failure instanceof McpRuns.NotStartedException) {
+      return new HopException(NOTHING_STARTED + failure.getMessage());
+    }
+    if (failure != null) {
+      return new HopException(
+          "The "
+              + type
+              + " couldn't be started ["
+              + FailureClassifier.classify(failure)
+              + "]: the log of this server says why");
+    }
+    return new HopException(
+        "The "
+            + type
+            + " is stopped, as "
+            + (configuration.remote() == null
+                ? "it didn't get going within "
+                : "execution information location '"
+                    + configuration.location()
+                    + "' didn't show it within ")
+            + wait.toSeconds()
+            + " seconds"
+            + (configuration.remote() == null
+                ? ": the log of this server can say why"
+                : ". That has to be one that shows what the Hop server records, such as a Remote"
+                    + " location on that server"));
   }
 
   Map<String, Object> stopExecution(Map<String, Object> arguments) {
@@ -338,24 +398,36 @@ public final class McpRunTools implements AutoCloseable {
     return parameters;
   }
 
-  /** What matters here of a pipeline or workflow run configuration. */
+  /**
+   * What matters here of a pipeline or workflow run configuration.
+   *
+   * @param remote its settings when it uses the remote engine, or else null
+   */
   private record RunConfiguration(
-      String name, String location, boolean isDefault, boolean isLocal) {}
+      String name,
+      String location,
+      boolean isDefault,
+      boolean isLocal,
+      IRemoteCapableRunConfiguration remote) {}
 
   private static RunConfiguration describe(PipelineRunConfiguration configuration) {
+    IPipelineEngineRunConfiguration engine = configuration.getEngineRunConfiguration();
     return new RunConfiguration(
         configuration.getName(),
         configuration.getExecutionInfoLocationName(),
         configuration.isDefaultSelection(),
-        configuration.getEngineRunConfiguration() instanceof LocalPipelineRunConfiguration);
+        engine instanceof LocalPipelineRunConfiguration,
+        engine instanceof RemotePipelineRunConfiguration remote ? remote : null);
   }
 
   private static RunConfiguration describe(WorkflowRunConfiguration configuration) {
+    IWorkflowEngineRunConfiguration engine = configuration.getEngineRunConfiguration();
     return new RunConfiguration(
         configuration.getName(),
         configuration.getExecutionInfoLocationName(),
         configuration.isDefaultSelection(),
-        configuration.getEngineRunConfiguration() instanceof LocalWorkflowRunConfiguration);
+        engine instanceof LocalWorkflowRunConfiguration,
+        engine instanceof RemoteWorkflowRunConfiguration remote ? remote : null);
   }
 
   /** The run configuration to use, when executions with it can be started and followed. */
@@ -371,70 +443,111 @@ public final class McpRunTools implements AutoCloseable {
     }
     List<String> locations =
         metadataProvider.getSerializer(ExecutionInfoLocation.class).listObjectNames();
+    List<String> servers = metadataProvider.getSerializer(HopServerMeta.class).listObjectNames();
     String asked = StringUtils.trimToNull(Objects.toString(arguments.get(RUN_CONFIGURATION), null));
     RunConfiguration found =
         all.stream()
             .filter(c -> asked == null ? c.isDefault() : asked.equals(c.name()))
             .findFirst()
             .orElse(null);
-    String wrong;
-    if (found == null) {
-      wrong =
-          asked == null
-              ? "'" + RUN_CONFIGURATION + "' is required, as the project has no default one"
-              : "the project has no " + type + " run configuration '" + asked + "'";
-    } else if (!found.isLocal()) {
-      wrong =
-          type + " run configuration '" + found.name() + "' doesn't use the local engine of Hop";
-    } else {
-      String location = variables.resolve(found.location());
-      if (locations.contains(location)) {
-        return new RunConfiguration(found.name(), location, found.isDefault(), true);
+    String problem;
+    if (found != null) {
+      problem = problem(found, all, locations, servers);
+      if (problem == null) {
+        return new RunConfiguration(
+            found.name(),
+            variables.resolve(found.location()),
+            found.isDefault(),
+            found.isLocal(),
+            found.remote());
       }
-      wrong =
-          type
-              + " run configuration '"
-              + found.name()
-              + (StringUtils.isBlank(location)
-                  ? "' names no execution information location, so nothing would tell how it went"
-                  : "' names an execution information location that doesn't exist, '"
-                      + location
-                      + "'");
+      problem = type + " run configuration '" + found.name() + "' " + problem;
+    } else if (asked == null) {
+      problem = "'" + RUN_CONFIGURATION + "' is required, as the project has no default one";
+    } else {
+      problem = "the project has no " + type + " run configuration '" + asked + "'";
     }
     List<String> usable =
         all.stream()
-            .filter(c -> c.isLocal() && locations.contains(variables.resolve(c.location())))
+            .filter(c -> problem(c, all, locations, servers) == null)
             .map(RunConfiguration::name)
             .sorted()
             .toList();
     throw new IllegalArgumentException(
         NOTHING_STARTED
-            + wrong
+            + problem
             + ". "
             + (usable.isEmpty()
                 ? "The project has no "
                     + type
-                    + " run configuration that can be used: one that uses"
-                    + " the local engine and names an execution information location"
+                    + " run configuration that can be used: one that uses the local or remote"
+                    + " engine and names an execution information location"
                 : "These can be used: " + String.join(", ", usable)));
   }
 
+  /** What keeps an execution with this run configuration from being followed, or null. */
+  private String problem(
+      RunConfiguration configuration,
+      List<RunConfiguration> all,
+      List<String> locations,
+      List<String> servers) {
+    IRemoteCapableRunConfiguration remote = configuration.remote();
+    if (!configuration.isLocal() && remote == null) {
+      return "doesn't use the local or remote engine of Hop";
+    }
+    String location = variables.resolve(configuration.location());
+    if (StringUtils.isBlank(location)) {
+      return "names no execution information location, so nothing would tell how it went";
+    }
+    if (!locations.contains(location)) {
+      return "names an execution information location that doesn't exist, '" + location + "'";
+    }
+    if (remote == null) {
+      return null;
+    }
+    String server = variables.resolve(remote.getHopServerName());
+    if (StringUtils.isBlank(server)) {
+      return "names no Hop server";
+    }
+    if (!servers.contains(server)) {
+      return "names a Hop server that doesn't exist, '" + server + "'";
+    }
+    String there = variables.resolve(remote.getRunConfigurationName());
+    if (StringUtils.isBlank(there)) {
+      return "names no run configuration to use on the server";
+    }
+    // One that only the server knows is left to the server
+    boolean recordsNothing =
+        all.stream()
+            .anyMatch(
+                c ->
+                    there.equals(c.name()) && StringUtils.isBlank(variables.resolve(c.location())));
+    return recordsNothing
+        ? "uses '"
+            + there
+            + "' on the server, which names no execution information location, so nothing would"
+            + " tell how it went"
+        : null;
+  }
+
   private McpRuns.Engine pipelineEngine(
-      String filename, String runConfiguration, Map<String, String> parameters)
+      String filename, RunConfiguration configuration, Map<String, String> parameters)
       throws HopException {
     PipelineMeta meta = new PipelineMeta(filename, metadataProvider, variables);
     refuseUndeclared(meta, parameters);
     IPipelineEngine<PipelineMeta> pipeline =
         PipelineEngineFactory.createPipelineEngine(
-            variables, runConfiguration, metadataProvider, meta);
+            variables, configuration.name(), metadataProvider, meta);
     pipeline.setLogLevel(LogLevel.BASIC);
     give(pipeline, parameters);
     pipeline.activateParameters(pipeline);
-    return new PipelineRun(pipeline);
+    return configuration.remote() == null
+        ? new PipelineRun(pipeline)
+        : remoteRun(new McpRemoteRun.PipelineFlow(pipeline), pipeline, configuration, filename);
   }
 
   private McpRuns.Engine workflowEngine(
-      String filename, String runConfiguration, Map<String, String> parameters)
+      String filename, RunConfiguration configuration, Map<String, String> parameters)
       throws HopException {
     WorkflowMeta meta = new WorkflowMeta(variables, filename, metadataProvider);
     refuseUndeclared(meta, parameters);
@@ -443,12 +556,31 @@ public final class McpRunTools implements AutoCloseable {
     parent.setLogLevel(LogLevel.BASIC);
     IWorkflowEngine<WorkflowMeta> workflow =
         WorkflowEngineFactory.createWorkflowEngine(
-            variables, runConfiguration, metadataProvider, meta, parent);
+            variables, configuration.name(), metadataProvider, meta, parent);
     workflow.getWorkflowMeta().setInternalHopVariables(workflow);
     workflow.copyParametersFromDefinitions(meta);
     give(workflow, parameters);
     workflow.activateParameters(workflow);
-    return new WorkflowRun(workflow);
+    return configuration.remote() == null
+        ? new WorkflowRun(workflow)
+        : remoteRun(new McpRemoteRun.WorkflowFlow(workflow), workflow, configuration, filename);
+  }
+
+  private McpRuns.Engine remoteRun(
+      McpRemoteRun.Flow flow, IVariables engine, RunConfiguration configuration, String filename)
+      throws HopException {
+    HopServerMeta server =
+        metadataProvider
+            .getSerializer(HopServerMeta.class)
+            .load(variables.resolve(configuration.remote().getHopServerName()));
+    return new McpRemoteRun(
+        flow,
+        new RemoteHopServer(server),
+        engine,
+        executions,
+        configuration.location(),
+        filename,
+        log);
   }
 
   private static void refuseUndeclared(

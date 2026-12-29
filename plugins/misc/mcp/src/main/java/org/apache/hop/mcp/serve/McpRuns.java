@@ -57,6 +57,19 @@ final class McpRuns implements AutoCloseable {
     this.closeWait = closeWait;
   }
 
+  /** What kept a pipeline or workflow from starting, in words that hold no settings of it. */
+  static final class NotStartedException extends HopException {
+    NotStartedException(String message, Throwable cause) {
+      super(message, cause);
+    }
+
+    /** Without the cause, which can quote settings, such as a URL. */
+    @Override
+    public String getMessage() {
+      return getSuperMessage().trim();
+    }
+  }
+
   /** A pipeline or workflow that is ready to run, once. */
   interface Engine {
     /** What it is recorded as, or null as long as it has no id: it gets one when it starts. */
@@ -146,6 +159,7 @@ final class McpRuns implements AutoCloseable {
     private final String what;
     private final Engine engine;
     private final CountDownLatch ended = new CountDownLatch(1);
+    private volatile Throwable failure;
 
     private Run(String owner, String what, Engine engine) {
       this.owner = owner;
@@ -163,6 +177,7 @@ final class McpRuns implements AutoCloseable {
         engine.run();
       } catch (Exception | LinkageError e) {
         // Recorded with the execution as well, as far as it got
+        failure = e;
         log.logError(this + " failed", e);
       } finally {
         synchronized (runs) {
@@ -172,12 +187,25 @@ final class McpRuns implements AutoCloseable {
       }
     }
 
+    /** Stop it in a thread of its own: that can hang, as with a server that doesn't answer. */
     void stop() {
-      try {
-        engine.stop();
-      } catch (RuntimeException e) {
-        log.logError("Unable to stop " + this, e);
-      }
+      Thread thread =
+          new Thread(
+              () -> {
+                try {
+                  engine.stop();
+                } catch (RuntimeException e) {
+                  log.logError("Unable to stop " + this, e);
+                }
+              },
+              "mcp-stop");
+      thread.setDaemon(true);
+      thread.start();
+    }
+
+    /** What went wrong with it, or null. */
+    Throwable failure() {
+      return failure;
     }
 
     boolean hasEnded() {
@@ -211,7 +239,11 @@ final class McpRuns implements AutoCloseable {
     /** As the log names it: by its id and its owner. */
     @Override
     public String toString() {
-      return "execution " + id() + (owner == null ? "" : " of " + owner) + ", " + what;
+      String id = id();
+      return (id == null ? "An execution without an id" : "execution " + id)
+          + (owner == null ? "" : " of " + owner)
+          + ", "
+          + what;
     }
   }
 }

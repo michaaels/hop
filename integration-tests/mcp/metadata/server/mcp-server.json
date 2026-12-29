@@ -1,0 +1,7 @@
+{
+  "name": "mcp-server",
+  "hostname": "127.0.0.1",
+  "port": "18690",
+  "username": "cluster",
+  "password": "cluster"
+}

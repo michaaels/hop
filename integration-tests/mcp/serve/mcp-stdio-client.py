@@ -29,6 +29,7 @@
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -43,6 +44,8 @@ PROPOSE_TOOLS = ["propose_pipeline_change", "propose_workflow_change", "propose_
                  "get_proposal", "list_proposals", "get_transform", "get_action",
                  "get_execution_log"]
 RUN_TOOLS = ["start_execution", "stop_execution"]
+# Of the Hop server in metadata/server/mcp-server.json
+SERVER_PORT = 18690
 APPLIED_CONNECTION = "mcp-applied-connection"
 
 failures = []
@@ -501,7 +504,7 @@ def run(client, tools):
 
     for what, arguments, reason in [
             ("a run configuration that records nothing",
-             {"path": "run/count.hpl", "runConfiguration": "local"}, "These can be used: recorded"),
+             {"path": "run/count.hpl", "runConfiguration": "local"}, "These can be used: on-server, recorded"),
             ("a parameter the file doesn't declare",
              {"path": "run/count.hpl", "parameters": {"COLUMNS": "5"}, **recorded}, "only: ROWS"),
             ("an excluded file", {"path": "archive/old-load.hpl", **recorded}, "is excluded"),
@@ -512,6 +515,43 @@ def run(client, tools):
     # Still running when the client leaves
     error, started = client.call("start_execution", {"path": "run/endless.hwf", **recorded})
     check(not error and started["running"] is True, "another one runs: %s" % started)
+    return started.get("id")
+
+
+def run_on_server(client):
+    """The same on a Hop server, which doesn't know the files it is sent: returns the id of one."""
+    for _ in range(TIMEOUT * 2):
+        try:
+            socket.create_connection(("127.0.0.1", SERVER_PORT), 1).close()
+            break
+        except OSError:
+            time.sleep(0.5)
+    server = {"runConfiguration": "on-server"}
+    error, started = client.call("start_execution", {"path": "run/count.hpl", "parameters": {"ROWS": "7"},
+                                                     **server})
+    check(not error and started["location"] == "executions", "a Hop server runs a pipeline: %s" % started)
+    counted = ended(client, started["id"])
+    written = {transform["name"]: transform["metrics"].get("Written") for transform in counted["transforms"]}
+    check(counted["path"] == "run/count.hpl" and counted["runConfiguration"] == "recorded"
+          and written.get("Rows") == 7, "it tells how that went: %s" % counted)
+    _, listed = client.call("list_executions", {})
+    check(started["id"] in [execution["id"] for execution in listed["executions"]],
+          "list_executions has what the server ran: %s" % listed)
+
+    error, started = client.call("start_execution", {"path": "subject/load-orders.hpl", **server})
+    failure = ended(client, started["id"]).get("failure", {})
+    check(not error and failure.get("component", {}).get("name") == "Read orders",
+          "a pipeline that fails there tells where: %s" % failure)
+
+    error, started = client.call("start_execution", {"path": "run/endless.hwf", **server})
+    check(not error and started["running"] is True, "a Hop server runs a workflow: %s" % started)
+    error, stopped = client.call("stop_execution", {"id": started["id"]})
+    check(not error and stopped["running"] is False, "stop_execution stops it there: %s" % stopped)
+    check(ended(client, started["id"])["status"] == "Stopped", "the server recorded that")
+
+    # Still running there when the client leaves
+    error, started = client.call("start_execution", {"path": "run/endless.hwf", **server})
+    check(not error and started["running"] is True, "another one runs there: %s" % started)
     return started.get("id")
 
 
@@ -647,6 +687,8 @@ def main():
             stale(client, tools)
         elif mode == "run":
             left_running = run(client, tools)
+        elif mode == "run-on-server":
+            left_running = run_on_server(client)
         elif mode == "apply-only":
             check(tools == READ_TOOLS,
                   "the apply scope without the propose scope offers no apply tools: %s" % tools)
@@ -710,7 +752,7 @@ def main():
     if mode == "apply-only":
         check(any("without the propose scope" in line for line in client.stderr),
               "the server says the apply scope needs the propose scope")
-    if mode == "run":
+    if mode in ("run", "run-on-server"):
         check(any("Stopped execution %s" % left_running in line for line in client.stderr),
               "the server stops what still runs when the client leaves")
     if failures:

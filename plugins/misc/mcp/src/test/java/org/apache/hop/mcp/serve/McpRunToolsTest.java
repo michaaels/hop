@@ -266,14 +266,17 @@ class McpRunToolsTest {
   }
 
   private McpRunTools tools(Duration startWait) {
+    McpRedactor redactor = new McpRedactor(McpConfiguration.DEFAULT_REDACT_PATTERNS);
+    Pattern excluded = Pattern.compile("archive/.*");
     return new McpRunTools(
         home.toString(),
-        Pattern.compile("archive/.*"),
+        excluded,
         variables,
         metadataProvider,
-        new McpRedactor(McpConfiguration.DEFAULT_REDACT_PATTERNS),
+        redactor,
         LogChannel.GENERAL,
-        startWait);
+        startWait,
+        new McpExecutionTools(home.toString(), excluded, variables, metadataProvider, redactor));
   }
 
   private void pipelineRunConfiguration(String name, String location, boolean isDefault)
@@ -461,9 +464,7 @@ class McpRunToolsTest {
             + usable,
         refused(() -> start("path", "says.hpl", "runConfiguration", "lost")));
     assertEquals(
-        "Nothing was started: pipeline run configuration 'remote' doesn't use the local engine of"
-            + " Hop"
-            + usable,
+        "Nothing was started: pipeline run configuration 'remote' names no Hop server" + usable,
         refused(() -> start("path", "says.hpl", "runConfiguration", "remote")));
     assertEquals(
         "Nothing was started: the project has no pipeline run configuration 'other'" + usable,
@@ -483,7 +484,7 @@ class McpRunToolsTest {
         refused(() -> start("path", "says.hpl"))
             .endsWith(
                 "The project has no pipeline run configuration that can be used: one that uses the"
-                    + " local engine and names an execution information location"));
+                    + " local or remote engine and names an execution information location"));
   }
 
   @Test

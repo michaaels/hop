@@ -141,13 +141,13 @@ public final class McpReadTools {
       IHopMetadataProvider metadataProvider,
       McpValidateTools validateTools,
       McpAgentTools agentTools) {
-    this.agentTools = agentTools;
-    this.connection = connection;
-    this.project = project;
-    this.redactor = redactor;
-    this.metadataProvider = metadataProvider;
-    this.validateTools = validateTools;
-    this.executionTools =
+    this(
+        connection,
+        project,
+        redactor,
+        metadataProvider,
+        validateTools,
+        agentTools,
         validateTools == null || metadataProvider == null
             ? null
             : new McpExecutionTools(
@@ -155,7 +155,28 @@ public final class McpReadTools {
                 validateTools.excludedFiles(),
                 validateTools.variables(),
                 metadataProvider,
-                redactor);
+                redactor));
+  }
+
+  /**
+   * @param executionTools what reads the executions of the active project, or null to leave their
+   *     tools out
+   */
+  McpReadTools(
+      IMcpKnowledgeStoreConnection connection,
+      String project,
+      McpRedactor redactor,
+      IHopMetadataProvider metadataProvider,
+      McpValidateTools validateTools,
+      McpAgentTools agentTools,
+      McpExecutionTools executionTools) {
+    this.agentTools = agentTools;
+    this.connection = connection;
+    this.project = project;
+    this.redactor = redactor;
+    this.metadataProvider = metadataProvider;
+    this.validateTools = validateTools;
+    this.executionTools = executionTools;
   }
 
   /**

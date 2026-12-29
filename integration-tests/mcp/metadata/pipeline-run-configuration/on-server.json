@@ -1,0 +1,15 @@
+{
+  "engineRunConfiguration": {
+    "Remote": {
+      "hop_server": "mcp-server",
+      "run_config": "recorded",
+      "server_poll_delay": "500",
+      "server_poll_interval": "1000",
+      "export_resources": false
+    }
+  },
+  "name": "on-server",
+  "description": "Runs pipelines on the Hop server of this test, which records them in the folder this project reads",
+  "executionInfoLocationName": "executions",
+  "configurationVariables": []
+}

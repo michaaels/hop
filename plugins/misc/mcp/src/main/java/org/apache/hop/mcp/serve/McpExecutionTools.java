@@ -21,10 +21,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,6 +45,7 @@ import org.apache.hop.core.failure.ExecutionFailure;
 import org.apache.hop.core.failure.FailureCause;
 import org.apache.hop.core.failure.FailureClassifier;
 import org.apache.hop.core.failure.FailureComponent;
+import org.apache.hop.core.failure.FailureRun;
 import org.apache.hop.core.logging.LogChannel;
 import org.apache.hop.core.util.CredentialRedactor;
 import org.apache.hop.core.variables.IVariables;
@@ -108,6 +111,12 @@ public final class McpExecutionTools {
 
   private static final long READ_AGAIN_MILLIS = 100;
 
+  /** How many of the newest executions are looked at to find that of a container. */
+  private static final int MAX_LOOKED_AT = 100;
+
+  /** How many of the files this server sent to a Hop server are remembered. */
+  private static final int MAX_SENT = 1000;
+
   private static final String LOCATION = "location";
   private static final String ID = "id";
   private static final String NAME = "name";
@@ -144,6 +153,16 @@ public final class McpExecutionTools {
   private final IHopMetadataProvider metadataProvider;
   private final McpRedactor redactor;
 
+  /** The files this server sent to a Hop server, by the id of the execution. */
+  private final Map<String, String> sentFiles =
+      Collections.synchronizedMap(
+          new LinkedHashMap<>() {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+              return size() > MAX_SENT;
+            }
+          });
+
   /**
    * @param projectHome the home folder of the active project
    * @param excludedFiles the files, relative to the project home, whose executions aren't served;
@@ -163,6 +182,57 @@ public final class McpExecutionTools {
     this.variables = variables;
     this.metadataProvider = metadataProvider;
     this.redactor = redactor;
+  }
+
+  /**
+   * Remember which file an execution is of: a Hop server that is sent a pipeline or workflow
+   * doesn't record that.
+   */
+  void sent(String id, String filename) {
+    sentFiles.put(id, filename);
+  }
+
+  /** The ids of the newest executions in a location, first of what nothing else started. */
+  Set<String> newestIds(String locationName) throws HopException {
+    return read(locationName, McpExecutionTools::newestIds);
+  }
+
+  /**
+   * An older Hop server records what it runs as something another execution started, and some
+   * locations only list that when they are asked for it.
+   */
+  private static Set<String> newestIds(IExecutionInfoLocation location) throws HopException {
+    Set<String> ids = new LinkedHashSet<>(location.getExecutionIds(false, MAX_LOOKED_AT));
+    ids.addAll(location.getExecutionIds(true, MAX_LOOKED_AT));
+    return ids;
+  }
+
+  /**
+   * Find the execution of what runs in a container of a Hop server.
+   *
+   * @param containerId what the server calls it
+   * @param looked the ids of executions that are of something else, which aren't read again
+   * @return the id of the execution, or null when it isn't among the newest of the location (yet)
+   */
+  String findContainer(String locationName, String containerId, Set<String> looked)
+      throws HopException {
+    return readOnce(
+        locationName,
+        location -> {
+          for (String id : newestIds(location)) {
+            Execution execution = looked.contains(id) ? null : location.getExecution(id);
+            if (execution != null) {
+              Map<String, String> details = execution.getEnvironmentDetails();
+              if (details != null
+                  && containerId.equals(
+                      details.get(Execution.EnvironmentDetailType.ContainerId.name()))) {
+                return id;
+              }
+              looked.add(id);
+            }
+          }
+          return null;
+        });
   }
 
   /** The tools of the read scope. */
@@ -305,7 +375,7 @@ public final class McpExecutionTools {
           List<Map<String, Object>> executions = new ArrayList<>();
           for (ListedExecution listed : listing.executions()) {
             Execution execution = listed.execution();
-            if (excludedFiles != null && StringUtils.isBlank(execution.getFilename())) {
+            if (excludedFiles != null && StringUtils.isBlank(filename(execution))) {
               // The database location lists executions without their file
               execution = location.getExecution(execution.getId());
             }
@@ -568,7 +638,7 @@ public final class McpExecutionTools {
               + locationName
               + "'");
     }
-    if (isExcluded(execution.getFilename())) {
+    if (isExcluded(filename(execution))) {
       throw new RefusedException(
           "Execution '"
               + id
@@ -585,7 +655,17 @@ public final class McpExecutionTools {
   }
 
   private boolean isServed(Execution execution) {
-    return isOfProject(execution) && !isExcluded(execution.getFilename());
+    return isOfProject(execution) && !isExcluded(filename(execution));
+  }
+
+  /** The file an execution is of, as far as that is known. */
+  private String filename(Execution execution) {
+    return filename(execution.getId(), execution.getFilename());
+  }
+
+  private String filename(String id, String recorded) {
+    String sent = sentFiles.get(id);
+    return sent == null ? recorded : sent;
   }
 
   /**
@@ -667,7 +747,7 @@ public final class McpExecutionTools {
     summary.put(ID, execution.getId());
     putText(summary, NAME, execution.getName());
     summary.put(TYPE, execution.getExecutionType().name().toLowerCase(Locale.ROOT));
-    putText(summary, "path", projectPath(execution.getFilename()));
+    putText(summary, "path", projectPath(filename(execution)));
     if (state != null) {
       putText(summary, STATUS, state.getStatusDescription());
       summary.put(FAILED, state.isFailed());
@@ -699,7 +779,9 @@ public final class McpExecutionTools {
     // Bounded, as ExecutionFailure.getRootCause() is
     for (int depth = 0; depth < 100; depth++) {
       ExecutionFailure cause = origin.getCausedBy();
-      if (cause == null || (cause.getRun() != null && isExcluded(cause.getRun().getFilename()))) {
+      FailureRun run = cause == null ? null : cause.getRun();
+      if (cause == null
+          || (run != null && isExcluded(filename(run.getExecutionId(), run.getFilename())))) {
         break;
       }
       origin = cause;
