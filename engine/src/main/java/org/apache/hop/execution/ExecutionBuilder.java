@@ -74,12 +74,13 @@ public final class ExecutionBuilder {
   /**
    * The pipeline or workflow that owns an execution. An action's logging parent is the action, and
    * a transform's logging parent is the transform. The stored parent is the workflow or pipeline
-   * that launcher belongs to. CLI and GUI logging contexts are not executions.
+   * that launcher belongs to. CLI, GUI and Hop server logging contexts are not executions.
    */
   public static String executionParentId(ILoggingObject loggingParent) {
     if (loggingParent == null
         || loggingParent.getObjectType() == LoggingObjectType.GENERAL
-        || loggingParent.getObjectType() == LoggingObjectType.HOP_GUI) {
+        || loggingParent.getObjectType() == LoggingObjectType.HOP_GUI
+        || loggingParent.getObjectType() == LoggingObjectType.HOP_SERVER) {
       return null;
     }
     if (loggingParent instanceof IAction action && action.getParentWorkflow() != null) {

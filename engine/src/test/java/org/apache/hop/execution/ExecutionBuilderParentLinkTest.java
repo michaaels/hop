@@ -83,7 +83,7 @@ class ExecutionBuilderParentLinkTest {
   @ParameterizedTest
   @EnumSource(
       value = LoggingObjectType.class,
-      names = {"GENERAL", "HOP_GUI"})
+      names = {"GENERAL", "HOP_GUI", "HOP_SERVER"})
   void loggingContextDoesNotMakeAnExecutionAChild(final LoggingObjectType type) {
     final var loggingParent = mock(ILoggingObject.class);
     when(loggingParent.getObjectType()).thenReturn(type);
