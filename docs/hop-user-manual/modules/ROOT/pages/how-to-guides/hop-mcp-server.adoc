@@ -231,6 +231,13 @@ What it started is stopped when the client stops the server.
 With a remote run configuration, it runs on a Hop server.
 See xref:hop-tools/hop-mcp.adoc#_starting_and_stopping_executions[Starting and stopping executions].
 
+It can also find out what is wrong before it runs anything:
+
+* "Test all database connections of this project."
+* "Verify `mcp-guide/hello.hpl`."
+
+`test_connection` connects to a database or Hop server of the project, and `verify_file` does what the _Verify_ button of Hop GUI does.
+
 == What the assistant sees, and what it doesn't
 
 * Values are never harvested, see <<_how_it_works>>.

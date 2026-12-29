@@ -205,12 +205,15 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Apply tools|`reject_proposal`|Drops a proposal by id, without writing anything.
 |Run tools|`start_execution`|Starts a pipeline or workflow of the project and returns the id of the execution. See <<_starting_and_stopping_executions>>.
 |Run tools|`stop_execution`|Stops an execution the caller started.
+|Run tools|`verify_file`|Verifies a pipeline or workflow of the project, as the _Verify_ button of Hop GUI does. See <<_verifying_a_file>>.
+|Run tools|`test_connection`|Tests a database connection, Hop server or execution information location of the project. See <<_testing_a_connection>>.
 |===
 
 *Read tools* is on by default, *Propose tools*, *Apply tools* and *Run tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
 The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_execution_log` and `lint_file` are read-only; `apply_proposal` is the only tool that writes to the project itself.
 What `start_execution` starts can do anything Hop can.
+`verify_file` and `test_connection` run no pipeline or workflow, but reach the systems those use.
 
 === Tools of other plugins
 
@@ -494,6 +497,68 @@ When the server can't be reached for a while, `hop mcp serve` keeps asking it fo
 When `hop mcp serve` ends, it stops what still runs on the server too.
 When it is killed, that goes on there.
 
+=== Verifying a file
+
+`verify_file` takes the path of a pipeline or workflow, and has each of its transforms or actions check its settings, as the _Verify_ button of Hop GUI does.
+That finds what `validate_file` and `lint_file` can't see, as they connect to nothing: a table that isn't there, SQL the database doesn't accept, a host that doesn't answer.
+
+[source,json]
+----
+{
+  "path": "subject/load-orders.hpl",
+  "complete": true,
+  "errors": 1,
+  "warnings": 0,
+  "findings": [
+    {
+      "severity": "error",
+      "part": "transform 'Read orders' (TableInput)",
+      "message": "An error occurred: Error occurred while trying to connect to the database ..."
+    }
+  ]
+}
+----
+
+`part` is the transform or action the finding is about; without it, the finding is about the file.
+Parameters have their default value.
+A message can quote settings, such as SQL and the name of a host.
+
+A check can run code that is in the file, such as a script, and it does so with the variables of the project.
+So it is a run tool, and it only takes files of the project: a proposal has to be applied first.
+
+After 45 seconds the answer comes without the rest.
+`complete` is `false` then, and the `note` names the transform or action that was still busy.
+
+=== Testing a connection
+
+`test_connection` takes the `name` of a connection of the project, and its metadata `type`:
+
+[options="header",cols="1,3"]
+|===
+|Type|Test
+
+|`rdbms`|Connects to the database, and returns the name and version of its `product`. This is the type when it is left out.
+|`server`|Asks the xref:metadata-types/hop-server.adoc[Hop server] for its status, with the user name and password of the metadata object.
+|`execution-info-location`|Reads the xref:metadata-types/execution-information-location.adoc[execution information location]. Whether Hop can write to it isn't tested.
+|===
+
+[source,json]
+----
+{
+  "type": "rdbms",
+  "name": "warehouse",
+  "ok": false,
+  "category": "AUTHENTICATION",
+  "message": "FATAL: password authentication failed for user \"etl\""
+}
+----
+
+The message is what the driver or the other side answered, with secrets masked as in <<_redaction,logs>>.
+A connection that doesn't answer within 45 seconds isn't `ok` either.
+Connections of other types have no test here yet.
+
+The server does 4 of these checks and tests at the same time, and logs who asked for them.
+
 === Property keys of a plugin
 
 `get_component_schema` takes the `kind`, `transform` or `action`, and the `pluginId` of a plugin of the Hop installation, such as `TableInput`.
@@ -692,6 +757,7 @@ What each scope gives:
 * *Propose tools*: the settings of pipelines and workflows as well, such as SQL and URLs, in diffs, proposals and the XML of `get_transform` and `get_action`, and in the findings of `lint_file`, which can quote a setting, and what their executions logged, which can hold data. Nothing is written, and nothing a proposal holds is run.
 * *Apply tools*: `apply_proposal` writes a proposal to the project.
 * *Run tools*: whatever the pipelines and workflows of the project do, on this machine or a Hop server of the project, and with the variables of the project, passwords included: write data, run SQL, scripts and programs, and reach other systems.
+`verify_file` and `test_connection` tell what those systems answer, which can quote settings.
 With *Propose tools* and *Apply tools* on as well, the client can write what it runs.
 That gives it the same access as someone who works in Hop GUI on this machine, also to secrets that no tool shows.
 

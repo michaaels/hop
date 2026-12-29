@@ -385,6 +385,10 @@ def main():
         check(error and "no execution running" in text, "erin can't stop that of dave: %s" % text)
         error, text = call_as(dave, "stop_execution", {"id": started.get("id")})
         check(not error and json.loads(text)["running"] is False, "dave stops it: %s" % text)
+        error, text = call_as(dave, "test_connection", {"type": "execution-info-location", "name": "executions"})
+        check(not error and json.loads(text)["ok"] is True, "dave tests a connection: %s" % text)
+        error, text = call_as(alice, "test_connection", {"name": "warehouse"})
+        check(error and "scope 'hop.run'" in text, "alice can't without hop.run: %s" % text)
         # Still running when the server is told to stop
         error, text = call_as(dave, "start_execution", endless)
         left_running = {} if error else json.loads(text)

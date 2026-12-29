@@ -68,6 +68,14 @@ final class McpTools {
   static final ToolAnnotations RUNS_PROJECT =
       new ToolAnnotations(null, false, true, false, true, null);
 
+  /** Has the parts of the project check themselves: that can run code and reach other systems. */
+  static final ToolAnnotations CHECKS_PROJECT =
+      new ToolAnnotations(null, false, false, true, true, null);
+
+  /** Changes nothing, but reaches another system. */
+  static final ToolAnnotations REACHES_OUT =
+      new ToolAnnotations(null, true, false, true, true, null);
+
   /** Cuts off something that runs, for good. */
   static final ToolAnnotations STOPS_RUN =
       new ToolAnnotations(null, false, true, true, false, null);

@@ -156,7 +156,7 @@ Without a knowledge store, the read scope offers `get_component_schema`, `get_me
 A tool set is for one project.
 Its proposals are kept in memory: build one tool set per project and keep it for as long as callers may apply their proposals.
 
-The `RUN` scope runs pipelines and workflows in your process, with everything they can do.
+The `RUN` scope runs pipelines and workflows in your process, with everything they can do, and connects to the systems they use.
 Close the tool set when you are done with it: `close()` stops what it still runs.
 
 == Many callers

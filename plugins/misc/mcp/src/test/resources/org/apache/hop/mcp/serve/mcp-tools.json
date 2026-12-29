@@ -609,5 +609,46 @@
       "idempotentHint" : true,
       "openWorldHint" : false
     }
+  }, {
+    "name" : "verify_file",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "path" : {
+          "type" : "string",
+          "description" : "The pipeline (.hpl) or workflow (.hwf), relative to the project home, such as pipelines/load.hpl"
+        }
+      },
+      "required" : [ "path" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : false,
+      "destructiveHint" : false,
+      "idempotentHint" : true,
+      "openWorldHint" : true
+    }
+  }, {
+    "name" : "test_connection",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "type" : {
+          "type" : "string",
+          "enum" : [ "rdbms", "server", "execution-info-location" ],
+          "description" : "The metadata type of the connection, rdbms when left out"
+        },
+        "name" : {
+          "type" : "string",
+          "description" : "The name of the connection"
+        }
+      },
+      "required" : [ "name" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : true,
+      "destructiveHint" : false,
+      "idempotentHint" : true,
+      "openWorldHint" : true
+    }
   } ]
 }

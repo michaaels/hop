@@ -120,6 +120,8 @@ class McpSecurityTest {
           McpProposeTools.PROPOSE_WORKFLOW_CHANGE,
           Map.of("edits", List.of(addAction("Wait"))),
           McpRunTools.START_EXECUTION,
+          Map.of(),
+          McpCheckTools.VERIFY_FILE,
           Map.of());
 
   @TempDir Path tempDir;
@@ -383,6 +385,9 @@ class McpSecurityTest {
             result(McpRunTools.START_EXECUTION, Map.of("path", "endless.hwf"))
                 .path("id")
                 .asText()));
+    calls.put(McpCheckTools.VERIFY_FILE, Map.of("path", "load.hpl"));
+    calls.put(
+        McpCheckTools.TEST_CONNECTION, Map.of("type", "execution-info-location", "name", "local"));
     return calls;
   }
 

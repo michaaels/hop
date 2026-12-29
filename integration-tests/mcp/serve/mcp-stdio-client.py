@@ -43,7 +43,7 @@ READ_TOOLS = ["list_nodes", "get_node", "search_nodes", "get_component_schema", 
 PROPOSE_TOOLS = ["propose_pipeline_change", "propose_workflow_change", "propose_metadata_object",
                  "get_proposal", "list_proposals", "get_transform", "get_action",
                  "get_execution_log"]
-RUN_TOOLS = ["start_execution", "stop_execution"]
+RUN_TOOLS = ["start_execution", "stop_execution", "verify_file", "test_connection"]
 # Of the Hop server in metadata/server/mcp-server.json
 SERVER_PORT = 18690
 APPLIED_CONNECTION = "mcp-applied-connection"
@@ -511,6 +511,20 @@ def run(client, tools):
             ("a file outside the project", {"path": "../mcp/run/count.hpl", **recorded}, "leave the project")]:
         error, message = client.call("start_execution", arguments)
         check(error and reason in message, "start_execution refuses %s: %s" % (what, message))
+
+    # What the Verify button of Hop GUI finds: there is no warehouse to connect to
+    error, verified = client.call("verify_file", {"path": "subject/load-orders.hpl"})
+    check(not error and verified["complete"] is True and verified["errors"] > 0
+          and any(finding.get("part") == "transform 'Read orders' (TableInput)"
+                  for finding in verified["findings"]),
+          "verify_file has the transforms check themselves: %s" % verified)
+    error, tested = client.call("test_connection", {"name": "warehouse"})
+    check(not error and tested["ok"] is False and tested.get("category") and tested.get("message"),
+          "test_connection says what is wrong with a connection: %s" % tested)
+    error, tested = client.call("test_connection", {"type": "execution-info-location", "name": "executions"})
+    check(not error and tested["ok"] is True, "and that another one is fine: %s" % tested)
+    error, message = client.call("test_connection", {"name": "lake"})
+    check(error and "only: warehouse" in message, "it tests what the project has: %s" % message)
 
     # Still running when the client leaves
     error, started = client.call("start_execution", {"path": "run/endless.hwf", **recorded})
