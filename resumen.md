@@ -27,7 +27,7 @@ Todo está en ramas de `michaaels/hop`. Nada se ha publicado en Apache Hop: eso 
 ## Live Sync (5)
 
 - **La propuesta va en tres pasos:** que nadie pierda trabajo, ver las propuestas dentro de Hop y verlas en el lienzo.
-- **El primero es un fallo de hoy.** Si un agente cambia un archivo que tienes abierto, uno de los dos pierde sus cambios sin ningún aviso.
+- **El primero es un fallo de hoy.** Si un agente, o un `git pull`, cambia un archivo que tienes abierto, uno de los dos pierde sus cambios sin ningún aviso. Lo comprobé en la interfaz de Hop 2.21.
 
 ## Otros fallos de Hop que encontré
 
@@ -36,3 +36,9 @@ No los he preparado, porque no estaban en el plan:
 - Un pipeline remoto deja a `hop run` esperando para siempre si el servidor no contesta una sola vez.
 - La orden de parar un pipeline que se está preparando se pierde, como pasaba con los workflows.
 - El de los archivos abiertos, que explica la propuesta de Live Sync.
+
+## Cómo lo comprobé
+
+- Descargué de tu fork las seis ramas que publicaría el guion, las compilé desde cero y las probé en un Hop 2.21 real. Pasaron los tres arreglos y 626 comprobaciones de integración.
+- El guion pasó 19 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- No pasé la compilación completa de Hop, solo el motor y el módulo del MCP. Apache la hará al recibir cada pull request.

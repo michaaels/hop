@@ -371,7 +371,7 @@ Part of #9052 (MCP harvesting and server support). This proposes how a person in
 
 ### Context
 
-With `hop mcp serve`, an agent changes files of a project that a person may have open in Hop GUI. Neither knows of the other. I tried it with Hop GUI from `main`: a pipeline with unsaved edits in its tab, while another program changed the file.
+With `hop mcp serve`, an agent changes files of a project that a person may have open in Hop GUI. Neither knows of the other. I tried it with Hop GUI from `main`, with unsaved edits in the tab of a pipeline or a workflow while another program changed its file.
 
 - *Reload file if changed on filesystem* is off by default. The tab shows nothing. When the person saves, the agent's change is gone, without a question.
 - With the option on, the tab is reloaded, and the person's unsaved edits are gone, without a question.
@@ -390,7 +390,7 @@ This needs no MCP, and helps anyone who uses git next to Hop GUI.
 
 ### Step 2: proposals in Hop GUI
 
-- When a person turns it on, Hop GUI itself offers an agent the tools of `McpToolSet` for the open project. A proposal then builds on what the tab shows, and not on what was saved last.
+- When a person turns it on, Hop GUI itself offers an agent the tools of `McpToolSet` for the open project. A proposal then builds on what the tab shows, and not on what was saved last. I tried `McpToolSet` in the process of Hop GUI, with the variables and metadata of the window, and it works there as it is.
 - A panel lists the proposals with their diff and findings. The person applies or rejects them there, as with the proposals of the AI Assistant. In an open tab that is one undo step.
 - The person sees which agent is connected and what it is doing, and can disconnect it.
 - In Hop Web the agent connects with a link that the person copies from their window. The link works once, for two minutes, and for that window alone. A caller without one gets the same answer whether or not anyone is working.
