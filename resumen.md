@@ -1,13 +1,44 @@
-# Decisiones que tomé por ti
+# Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Nada se ha publicado en Apache Hop: eso lo decides tú con el guion `publicar-lo-que-elijas-en-apache-hop.sh`.
+Todo está en ramas de `michaaels/hop`. Nada de esto se ha publicado en Apache Hop: eso lo decides tú con el guion `publicar-lo-que-elijas-en-apache-hop.sh`, que pregunta por cada entrega.
 
 ## Qué publicar y cuándo
 
-- **Ya:** los tres fallos (1a, 1b y 1c). Son pequeños y no dependen de nada.
-- **Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274):** ejecutar y parar flujos (2). Se apoya en ese pull request.
-- **Cuando fusionen el 2:** los servidores remotos (3) y las comprobaciones (4). Chocan entre ellos en la documentación y otros textos, no en el código. Los uní en una copia y las pruebas pasan.
-- **Cuando contesten a [#10277](https://github.com/apache/hop/issues/10277):** la propuesta de Live Sync (5).
+| Entrega | Rama | Mi consejo |
+|---|---|---|
+| 1a. La orden de parar un workflow que arranca se pierde | `stop-starting-workflow` | Ya |
+| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Ya |
+| 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | Ya |
+| 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | Ya |
+| 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | Ya |
+| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Ya |
+| 2. Ejecutar y parar flujos en local | `mcp-run-scope` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
+| 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
+| 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
+| 5. Propuesta de Live Sync, sin código | | Cuando contesten a [#10277](https://github.com/apache/hop/issues/10277) |
+| 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Ya |
+| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Ya |
+| 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
+| 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Ya, si lo quieres en la 2.21 |
+
+La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
+
+Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una entrega, las siguientes pueden chocar en la documentación y las listas de herramientas: hay que ponerlas al día antes de publicarlas.
+
+## Crear proyectos y entornos, e instalar plugins (9)
+
+- **Es un permiso nuevo, apagado de fábrica.** Cambia la instalación para todos los que la usan, no solo un proyecto.
+- **El agente solo da nombres.** Los proyectos van en la carpeta que tú elijas en Hop. Sin esa carpeta, no crea nada.
+- **Las claves las pone una persona.** El agente crea la variable vacía y dice en qué archivo hay que rellenarla. Si intenta poner una clave, se rechaza.
+- **Solo instala plugins que ofrece tu Marketplace.** No puede dar una dirección ni otra versión.
+- **No borra nada** ni escribe encima de lo que ya existe.
+- **Si Hop está abierto, hay que reiniciarlo.** Guarda la lista de proyectos con la que arrancó, y se perdería el nuevo. La respuesta lo avisa.
+
+## Opciones (6, 7 y 8)
+
+- **REST, correo y las demás conexiones:** la 2.21 ya deja crear cualquiera. Le faltaba al agente saber qué poner, y eso está en el manual. Por eso puede leerlo.
+- **Solo se ofrecen las opciones que el archivo guarda.** Antes algunas se ponían sin aviso y se perdían al guardar.
+- **Una partición sin esquema, o con un método que no existe, se rechaza.** Hop la aceptaría y haría otra cosa sin decirlo.
 
 ## Ejecutar flujos (2 y 3)
 
@@ -21,17 +52,16 @@ Todo está en ramas de `michaaels/hop`. Nada se ha publicado en Apache Hop: eso 
 
 - **Dos herramientas:** `verify_file` hace lo que el botón «Verificar» de Hop, y `test_connection` prueba bases de datos, servidores y auditorías.
 - **Van con el permiso de ejecutar,** porque comprobar un archivo puede ejecutar código que lleva dentro. Por eso no aceptan propuestas sin aplicar.
-- **Esperan 45 segundos como mucho.**
-- **Otras conexiones, como REST o correo, quedan fuera:** Hop no tiene una forma común de probarlas.
+- **Otras conexiones, como REST o correo, se crean pero no se prueban:** Hop no tiene una forma común de hacerlo.
 
 ## Live Sync (5)
 
 - **La propuesta va en tres pasos:** que nadie pierda trabajo, ver las propuestas dentro de Hop y verlas en el lienzo.
-- **El primero es un fallo de hoy.** Si un agente, o un `git pull`, cambia un archivo que tienes abierto, uno de los dos pierde sus cambios sin ningún aviso. Lo comprobé en la interfaz de Hop 2.21.
+- **El primero es un fallo de hoy.** Si un agente, o un `git pull`, cambia un archivo que tienes abierto, uno de los dos pierde sus cambios sin ningún aviso.
 
 ## Otros fallos de Hop que encontré
 
-No los he preparado, porque no estaban en el plan:
+No los he preparado:
 
 - Un pipeline remoto deja a `hop run` esperando para siempre si el servidor no contesta una sola vez.
 - La orden de parar un pipeline que se está preparando se pierde, como pasaba con los workflows.
@@ -39,6 +69,9 @@ No los he preparado, porque no estaban en el plan:
 
 ## Cómo lo comprobé
 
-- Descargué de tu fork las seis ramas que publicaría el guion, las compilé desde cero y las probé en un Hop 2.21 real. Pasaron los tres arreglos y 626 comprobaciones de integración.
-- El guion pasó 19 pruebas con un GitHub simulado, también cortándolo en cada paso.
-- No pasé la compilación completa de Hop, solo el motor y el módulo del MCP. Apache la hará al recibir cada pull request.
+- **De principio a fin, solo por MCP, en un Hop 2.21 real y vacío:** un proyecto, un entorno, una conexión REST, otra de correo, la auditoría y un pipeline con parámetros. El pipeline falló, el registro dijo por qué, se corrigió y volvió a ejecutarse bien. Después se instaló un plugin y se usó tras reiniciar. La clave no salió en ninguna respuesta.
+- **Todo junto en `mcp-all`:** 3.392 pruebas del motor, de los proyectos, del Marketplace y del MCP, sin fallos, y 266 comprobaciones de integración, por STDIO y por HTTP.
+- **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
+- **El guion:** 26 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
+- **Una prueba de Hop falla en mi máquina,** `HopSvgGraphics2DTest`, porque le falta un tipo de letra. También falla sin mis cambios.
