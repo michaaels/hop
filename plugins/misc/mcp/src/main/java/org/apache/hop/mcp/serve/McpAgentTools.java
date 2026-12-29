@@ -42,8 +42,8 @@ import org.apache.hop.core.plugins.PluginRegistry;
 
 /**
  * The agent tools {@code hop mcp serve} serves next to its own: the tools of this plugin that are
- * agent tools, {@code get_metadata_schema}, {@code propose_metadata_object} and {@code
- * propose_metadata_change}, and those of other plugins (see {@link
+ * agent tools, {@code get_documentation}, {@code get_metadata_schema}, {@code
+ * propose_metadata_object} and {@code propose_metadata_change}, and those of other plugins (see {@link
  * org.apache.hop.agent.plugin.AgentToolPluginType}).
  *
  * <p>The server keeps its rules for them as for its own tools: a tool is served only in its scope,
@@ -86,6 +86,7 @@ public final class McpAgentTools {
   /** The agent tools of this plugin. */
   private static List<AgentTools.Loaded> ownTools() {
     return List.of(
+        new AgentTools.Loaded(McpGetDocumentationTool.ID, new McpGetDocumentationTool()),
         new AgentTools.Loaded(McpMetadataTools.GET_METADATA_SCHEMA, new McpGetMetadataSchemaTool()),
         new AgentTools.Loaded(
             McpMetadataTools.PROPOSE_METADATA_OBJECT, new McpProposeMetadataObjectTool()),
