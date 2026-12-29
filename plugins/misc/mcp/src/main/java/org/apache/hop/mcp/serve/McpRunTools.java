@@ -648,8 +648,6 @@ public final class McpRunTools implements AutoCloseable {
     private final IPipelineEngine<PipelineMeta> pipeline;
     private final String idBefore;
     private volatile boolean recorded;
-    private boolean started;
-    private boolean stopRequested;
 
     PipelineRun(IPipelineEngine<PipelineMeta> pipeline) {
       this.pipeline = pipeline;
@@ -671,14 +669,6 @@ public final class McpRunTools implements AutoCloseable {
         recorded = true;
       }
       pipeline.startThreads();
-      boolean stop;
-      synchronized (this) {
-        started = true;
-        stop = stopRequested;
-      }
-      if (stop) {
-        pipeline.stopAll();
-      }
       pipeline.waitUntilFinished();
     }
 
@@ -687,15 +677,9 @@ public final class McpRunTools implements AutoCloseable {
       return recorded;
     }
 
-    /** Starting its threads makes a pipeline forget an earlier stop: that one waits for them. */
+    /** Also while the pipeline is getting ready: it starts, and ends without working. */
     @Override
     public void stop() {
-      synchronized (this) {
-        stopRequested = true;
-        if (!started) {
-          return;
-        }
-      }
       pipeline.stopAll();
     }
   }
