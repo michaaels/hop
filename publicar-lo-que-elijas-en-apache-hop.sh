@@ -420,6 +420,142 @@ Priority: 3
 
 Component: AI, Component: Hop Gui, Component: Hop Web
 FIN_DEL_TEXTO
+cat > "$carpeta/issue1g.md" <<'FIN_DEL_TEXTO'
+### Apache Hop version?
+
+SNAPSHOT-20261229
+
+### Java version?
+
+OpenJDK 21
+
+### Operating system
+
+Linux
+
+### What happened?
+
+`hop run` waits forever when a pipeline runs with a remote run configuration and the Hop server doesn't answer one request for its status. When the server was restarted, `hop run` can even report a success.
+
+**Steps to reproduce**
+
+1. Run a pipeline that takes a minute with `hop run` and a remote pipeline run configuration.
+2. Kill the Hop server while it runs, or cut the connection for 3 seconds.
+
+`hop run` prints a stack trace of a `Timer` thread and never ends. A workflow with a *Pipeline* action waits in the same way.
+
+What I measured with a build of `main`, a pipeline and a workflow that take 12 seconds, and a poll every second:
+
+| What happens to the server | Pipeline | Workflow |
+|---|---|---|
+| Doesn't answer for 3 seconds | Waits forever | Fails with a `NullPointerException` |
+| Goes down | Waits forever | Fails with a `NullPointerException` |
+| Is restarted, and a poll fails | Waits forever | Fails with a `NullPointerException` |
+| Is restarted between two polls | Ends with exit code 0, though it never finished | Waits forever |
+
+**Cause**
+
+- `RemotePipelineEngine` polls the status with a `Timer`. An exception ends a timer, and nothing else tells a parent in `waitUntilFinished()` that the run is over.
+- A server that doesn't know the run answers with an error, which is read as a status with empty fields. For a pipeline that means not running and no errors, so a success. For a workflow it means not finished yet.
+- `RemoteWorkflowEngine` does notice a failed poll. But the server sends no result while a workflow runs, so counting the error fails, and that hides the cause.
+
+I have a fix with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Hop Run, Component: Hop Server
+FIN_DEL_TEXTO
+cat > "$carpeta/issue1h.md" <<'FIN_DEL_TEXTO'
+### Apache Hop version?
+
+SNAPSHOT-20261229
+
+### Java version?
+
+OpenJDK 21
+
+### Operating system
+
+Linux
+
+### What happened?
+
+A stop of a pipeline that is still getting ready is forgotten when the pipeline starts. With *Truncate table*, that can empty a table without writing anything to it.
+
+**Steps to reproduce**
+
+1. Register a pipeline on a Hop server that writes to a *Table output* with *Truncate table*, and has a transform that takes a second to initialize.
+2. Call `prepareExec`, and `stopPipeline` while it is busy. The server answers `OK`, and the status is *Stopped*.
+3. Call `startExec`, as a client does.
+
+On a server built from `main`, with SQLite, the table was empty in 12 of 12 runs, and no row was written.
+
+A second way to see it:
+
+1. Run a pipeline on a Hop server, stop it, and start it again from the status page.
+2. Stop it again. The server answers `OK`, but it runs on. No later stop does anything.
+
+**Cause**
+
+- `Pipeline.startThreads()` clears the stopped state, also when the stop is one of this run. Transforms that were created after the stop never hear of it.
+- `RunThread` calls `processRow()` at least once, also for a transform that is already stopped. *Table output* truncates its table there.
+- `stopAll()` works only once in the life of a pipeline object, so every later stop is taken for a repeated one.
+- A transform that is stopped before its `init()` counts as one that failed to initialize. The run then ends with "We failed to initialize at least one transform".
+
+I have a fix with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Pipelines, Component: Hop Server
+FIN_DEL_TEXTO
+cat > "$carpeta/issue1i.md" <<'FIN_DEL_TEXTO'
+### Apache Hop version?
+
+SNAPSHOT-20261229
+
+### Java version?
+
+OpenJDK 21
+
+### Operating system
+
+Linux
+
+### What happened?
+
+When a pipeline is stopped, or another transform fails, before the first row reaches *Table output*, the table is emptied and nothing is written to it. This needs *Truncate table* without *Truncate on first row*, and a single copy of the transform.
+
+**Steps to reproduce**
+
+1. Make a pipeline with a *Table input* and a *Table output* with *Truncate table*, on a table that has rows.
+2. Give the *Table input* a query that takes a while to give its first row, and stop the pipeline before that. Or give it a query that fails.
+
+In both cases the table has no rows left. I measured this with `hop run` and SQLite, on a build of `main`.
+
+**Cause**
+
+`getRow()` returns `null` at the end of the rows, and also when the transform is stopped. *Table output* truncates its table when it gets `null` before any row, as a pipeline without rows should do. The bulk loaders for SQL Server, Snowflake, Vertica, Redshift and CrateDB do the same.
+
+*DuckDB bulk loader* already tells the two apart: "The pipeline was stopped, or another transform failed and stopped it: that is not the end of the input."
+
+I have a fix with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Transforms
+FIN_DEL_TEXTO
 cat > "$carpeta/issue1d.md" <<'FIN_DEL_TEXTO'
 ### Apache Hop version?
 
@@ -740,6 +876,107 @@ you have to acknowledge this by using the following check-box.
 
 https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
 FIN_DEL_TEXTO
+cat > "$carpeta/pr1g.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE.
+
+A remote pipeline or workflow now always ends, with an error when its status can't be read any more.
+
+- One lost answer doesn't end the run. Hop logs it and tries again at the next poll. After 5 failed polls in a row the run ends with an error, and the log says that it may still be running on the server. The Airflow engine already does it this way, with the same number.
+- An answer that isn't a status, as from a server that was restarted, counts as a failed poll.
+- The finished listeners are called in all of these cases. Among other things, a load balancing run configuration records the end of the run there.
+- A finished listener that fails is no longer called again by the next poll, as the timer is now cancelled first.
+
+`HOP_SERVER_RETRIES` works as before, within each poll. The manual pages of both engines explain what happens when the server doesn't answer.
+
+**Tested**
+
+- New tests in `RemotePipelineEngineTest` and `RemoteWorkflowEngineTest`, for a lost answer, a server that stays away and one that doesn't know the run. They failed before.
+- `hop run` against a real Hop server, for the 8 cases of the issue. With 3 seconds without an answer, both runs end well. In the other cases both end with exit code 1 and the cause in the log. With `HOP_SERVER_RETRIES=3` they also get through 12 seconds.
+- All unit tests of `hop-engine` and the Airflow plugin, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
+cat > "$carpeta/pr1h.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE.
+
+- `Pipeline` only clears the stop of an earlier run of the same object. On its first run, a stop is one of this run, that came while the engine was getting ready.
+- A pipeline that is stopped while it gets ready still starts and finishes, so every listener and extension point sees a normal end. But no transform processes a row, and the work that is done once per run, like truncating a table, is skipped.
+- A stop is no longer taken for a transform that failed to initialize.
+- Clearing the stopped state makes the next stop work again. That also goes for `clearError()`, which is meant for single-threaded pipelines.
+- `PrepareExecutionPipelineServlet` and `StartPipelineServlet` clear the stop of a pipeline that was stopped while it waited, so that it can still be started.
+
+A pipeline that is stopped after it started, but before its first row, still empties the table of *Table output*. That has another cause, in the transform itself.
+
+**Tested**
+
+- A new `PipelineStopWhilePreparingTest`, and a test for both servlets. They failed before.
+- In `PipelineExecutionContextTest`, a helper waited for the threads that processed a row. A transform that was stopped before has no such thread, so it now also waits for the ones that disposed.
+- A Hop server with SQLite, and a stop while the transforms initialize: 12 of 12 tables were emptied before, none are now. A pipeline that was started again can be stopped again.
+- All unit tests of `hop-engine`, and of the plugins that run pipelines: Pipeline Executor, Workflow Executor, Mapping, Metadata Injection, the Pipeline and Repeat actions, and the single-threaded engine. Spotless, Checkstyle and RAT. Not the full build.
+- `HopRunShutdownHookEngineTest.workflowSignalledBeforeItStartsIsStopped` hangs now and then. It does on `main` as well, and it runs a workflow without a pipeline.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
+cat > "$carpeta/pr1i.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE.
+
+*Table output* and the bulk loaders for SQL Server, Snowflake, Vertica, Redshift and CrateDB leave their table alone when the pipeline is stopped, or fails, before its first row. *DuckDB bulk loader* already did.
+
+- An input without rows still truncates the table, as the manual says.
+- *Redshift bulk loader* can load a file that is already on S3. After a stop without rows it now skips that too, or it would add the file to the rows that it kept.
+- With several copies of *Table output*, the engine truncates the table before the run. That doesn't change.
+- The manual pages that explain what an empty input does now also explain this.
+
+**Tested**
+
+- A new test for each of the six transforms, which failed before.
+- `hop run` with SQLite, for a *Table input* that is stopped before its first row, and for one with a query that fails. The 5 rows of the table were gone before, and are still there now.
+- All unit tests of the six modules, Spotless, Checkstyle and RAT. Not the full build. The bulk loaders weren't run against a real database.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
 cat > "$carpeta/pr6.md" <<'FIN_DEL_TEXTO'
 Fixes #ISSUE, part of #9052.
 
@@ -1023,6 +1260,15 @@ fallo 1e 'Al reemplazar un transform, filas buenas acaban en la rama de errores'
 fallo 1f 'No se guarda la unidad de caducidad de Cassandra' save-enum-with-body \
   '[Bug]: The TTL unit of Cassandra output is not saved' \
   'Keep an enum constant with a body when a transform is saved, fixes #ISSUE'
+fallo 1g 'hop run espera para siempre si el Hop Server deja de contestar' remote-run-always-ends \
+  '[Bug]: hop run waits forever when a Hop server does not answer one status request' \
+  'A remote run ends when its Hop server stops answering, fixes #ISSUE'
+fallo 1h 'La orden de parar un pipeline que se está preparando se pierde' stop-preparing-pipeline \
+  '[Bug]: A stop of a pipeline that is getting ready is lost, and can empty its table' \
+  'A stop of a pipeline that is getting ready is no longer lost, fixes #ISSUE'
+fallo 1i 'Parar o fallar antes de la primera fila vacía la tabla de destino' stopped-does-not-empty-table \
+  '[Bug]: Table output empties its table when the pipeline is stopped or fails before the first row' \
+  'A pipeline that is stopped before its first row no longer empties the table, fixes #ISSUE'
 
 leer=$(gh api "repos/$REPO/pulls/10274" --jq 'select(.merged) | "si"')
 apoyada 2 'Ejecutar y parar flujos en local' mcp-run-scope \

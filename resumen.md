@@ -12,6 +12,9 @@ Todo está en ramas de `michaaels/hop`. Nada de esto se ha publicado en Apache H
 | 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | Ya |
 | 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | Ya |
 | 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Ya |
+| 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | Ya |
+| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Ya |
+| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Ya: se pierden datos |
 | 2. Ejecutar y parar flujos en local | `mcp-run-scope` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 | 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
 | 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
@@ -24,6 +27,15 @@ Todo está en ramas de `michaaels/hop`. Nada de esto se ha publicado en Apache H
 La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
 
 Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una entrega, las siguientes pueden chocar en la documentación y las listas de herramientas: hay que ponerlas al día antes de publicarlas.
+
+## Paradas y cortes de red (1g, 1h y 1i)
+
+- **Un corte breve ya no estropea una ejecución remota.** Hop pregunta otra vez, y se da por vencido tras cinco intentos seguidos sin respuesta. Es lo que ya hace con Airflow.
+- **Si el servidor se reinicia, la ejecución acaba con un error.** Antes un pipeline perdido podía darse por bueno.
+- **Un pipeline parado mientras se prepara termina sin tocar ninguna fila ni ninguna tabla.** Y si lo arrancas otra vez en el servidor, se puede volver a parar. Antes no.
+- **El tercer fallo lo encontré al arreglar el segundo.** Si paras un pipeline antes de su primera fila, o la consulta de origen falla, *Table output* vaciaba la tabla y no escribía nada. También lo hacían los cargadores de SQL Server, Snowflake, Vertica, Redshift y CrateDB. Solo pasa con la opción de vaciar la tabla.
+- **Los cargadores los probé con pruebas simuladas,** no con esas bases de datos de verdad. *Table output* sí lo probé con SQLite.
+- **Cuando fusionen 1a y 1h,** la entrega 2 se puede simplificar: lleva un rodeo para esos dos fallos. En `mcp-all` ya quité el de los pipelines.
 
 ## Crear proyectos y entornos, e instalar plugins (9)
 
@@ -61,17 +73,16 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 
 ## Otros fallos de Hop que encontré
 
-No los he preparado:
-
-- Un pipeline remoto deja a `hop run` esperando para siempre si el servidor no contesta una sola vez.
-- La orden de parar un pipeline que se está preparando se pierde, como pasaba con los workflows.
-- El de los archivos abiertos, que explica la propuesta de Live Sync.
+Queda uno sin preparar: el de los archivos abiertos, que explica la propuesta de Live Sync.
 
 ## Cómo lo comprobé
 
 - **De principio a fin, solo por MCP, en un Hop 2.21 real y vacío:** un proyecto, un entorno, una conexión REST, otra de correo, la auditoría y un pipeline con parámetros. El pipeline falló, el registro dijo por qué, se corrigió y volvió a ejecutarse bien. Después se instaló un plugin y se usó tras reiniciar. La clave no salió en ninguna respuesta.
-- **Todo junto en `mcp-all`:** 3.392 pruebas del motor, de los proyectos, del Marketplace y del MCP, sin fallos, y 266 comprobaciones de integración, por STDIO y por HTTP.
+- **Un agente que para por MCP cuatro pipelines mientras se preparan:** antes de estos arreglos se vaciaron las cuatro tablas. Ahora las cuatro conservan sus filas.
+- **Un Hop Server que se corta, se cae, se reinicia u olvida la ejecución:** ocho situaciones con `hop run` de verdad. Antes, tres esperaban para siempre con un pipeline y una con un workflow.
+- **Todo junto en `mcp-all`:** 3.415 pruebas del motor, de los proyectos, del Marketplace y del MCP. Solo falló una de las inestables que explico abajo. También 266 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
-- **El guion:** 26 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- **El guion:** 29 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
 - **Una prueba de Hop falla en mi máquina,** `HopSvgGraphics2DTest`, porque le falta un tipo de letra. También falla sin mis cambios.
+- **Cuatro pruebas de Hop fallan de vez en cuando,** también sin mis cambios: `finishedListenerFailureStillCompletesAndRestoresContext`, `failingPipelineCompletedExtensionPointIsCountedBeforeWaitersAreReleased`, `aDriverPreparesEveryConnectedTransformOnce` y `workflowSignalledBeforeItStartsIsStopped`. Si alguna sale en rojo en un pull request, basta con repetirla. La última la arregla la 1a.
