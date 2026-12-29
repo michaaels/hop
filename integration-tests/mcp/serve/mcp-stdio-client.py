@@ -176,6 +176,7 @@ def propose(client, tools):
     check([p["id"] for p in listed["proposals"]] == [proposal["id"]],
           "list_proposals lists the proposal: %s" % listed)
 
+    settings(client, path)
     read_parts(client)
     execution_log(client)
 
@@ -333,10 +334,39 @@ def change_metadata(client):
           "a client can't change what the server lets it do: %s" % message)
 
 
-# Text keys whose setter takes only some values, and throws on others
+# Text keys whose setter takes only some values, and throws on others or keeps what there was
 SAMPLES = {("SnowflakeBulkLoader", "data_type"): "csv",
            ("SnowflakeBulkLoader", "location_type"): "user",
-           ("SnowflakeBulkLoader", "on_error"): "abort"}
+           ("SnowflakeBulkLoader", "on_error"): "abort",
+           ("MailInput", "valueimaplist"): "imaplistnew",
+           ("ZipFile", "operation_type"): "move",
+           ("SNMP_TRAP", "targettype"): "community"}
+
+
+def settings(client, path):
+    # What every transform has, where failed rows go, and the parameters of the pipeline
+    error, listed = client.call("get_component_schema", {"kind": "transform"})
+    keys = {p["key"]: p for p in listed["properties"]} if not error else {}
+    check("copies" in keys and "ModPartitioner" in keys.get("partitioning.method", {}).get("values", []),
+          "get_component_schema lists the settings of every transform: %s" % sorted(keys))
+    error, proposal = client.call("propose_pipeline_change", {
+        "path": path,
+        "edits": [
+            {"op": "configure_transform", "name": "Done", "properties": {"copies": 2, "distribute": False}},
+            {"op": "add_transform", "name": "Rejected", "pluginId": "Dummy", "x": 500, "y": 250},
+            {"op": "set_error_handling", "name": "Read orders", "to": "Rejected"}]})
+    check(error and "can't send the rows it fails on" in proposal,
+          "a transform that can't handle errors is refused: %s" % proposal)
+    error, proposal = client.call("propose_pipeline_change", {
+        "path": path,
+        "edits": [
+            {"op": "configure_transform", "name": "Done", "properties": {"copies": 2, "distribute": False}},
+            {"op": "set_parameter", "name": "REGION", "defaultValue": "EMEA", "description": "The region"},
+            {"op": "configure_pipeline", "properties": {"extended_description": "Loads every night"}}]})
+    diff = proposal["diff"] if not error else ""
+    check(not error and "+      <copies>2</copies>" in diff.replace("    <copies>", "      <copies>")
+          and "<default_value>EMEA</default_value>" in diff and "Loads every night" in diff,
+          "copies, a parameter and the description are proposed: %s" % (proposal if error else diff))
 
 
 def sample(plugin_id, prop):
@@ -358,6 +388,10 @@ def component_schemas(client):
           and keys.get("connection", {}).get("type") == "text"
           and keys.get("execute_each_row", {}).get("type") == "boolean",
           "get_component_schema gives the keys of TableInput: %s" % (table_input if error else keys))
+    check(keys.get("connection", {}).get("metadataType") == "rdbms"
+          and keys.get("limit", {}).get("default") == "0"
+          and "named" in keys.get("use_named_parameters", {}).get("description", ""),
+          "a key says what it names, its default and what it is for: %s" % keys)
     error, with_xsd = client.call("get_component_schema",
                                   {"kind": "transform", "pluginId": "TableInput", "xmlSchema": True})
     check(not error and "http://www.w3.org/2001/XMLSchema" in with_xsd.get("xmlSchema", ""),

@@ -46,6 +46,7 @@ import org.apache.hop.mcp.config.McpConfiguration;
 import org.apache.hop.mcp.store.IMcpKnowledgeStoreConnection;
 import org.apache.hop.mcp.store.sqlite.SqliteMcpKnowledgeStore;
 import org.apache.hop.metadata.api.HopMetadataProperty;
+import org.apache.hop.metadata.api.HopMetadataPropertyType;
 import org.apache.hop.metadata.api.IEnumHasCode;
 import org.apache.hop.metadata.serializer.memory.MemoryMetadataProvider;
 import org.apache.hop.pipeline.PipelineMeta;
@@ -79,6 +80,14 @@ class McpComponentToolsTest {
     @HopMetadataProperty private List<String> names = new ArrayList<>();
 
     @HopMetadataProperty private Target target;
+
+    @HopMetadataProperty(
+        key = "store_name",
+        injectionKeyDescription = "The store to write to",
+        hopMetadataPropertyType = HopMetadataPropertyType.RDBMS_CONNECTION)
+    private String storeName = "main";
+
+    @HopMetadataProperty private List<Step> steps = new ArrayList<>();
 
     public McpTestAction() {
       super("", "");
@@ -115,6 +124,15 @@ class McpComponentToolsTest {
     private String token;
   }
 
+  /** An item of a list, with an object in it. */
+  @Getter
+  @Setter
+  public static class Step {
+    @HopMetadataProperty private String name;
+
+    @HopMetadataProperty private Target target;
+  }
+
   @TempDir Path tempDir;
 
   private IMcpKnowledgeStoreConnection connection;
@@ -145,7 +163,7 @@ class McpComponentToolsTest {
     assertEquals("MCP test transform", result.get("name"));
     assertEquals(
         List.of(
-            Map.of("key", "connection", "type", "text"),
+            Map.of("key", "connection", "type", "text", "metadataType", "rdbms"),
             Map.of("key", "filename", "type", "text"),
             Map.of("key", "password", "type", "text", "password", true),
             Map.of("key", "sql", "type", "text")),
@@ -164,12 +182,57 @@ class McpComponentToolsTest {
             Map.of("key", "fail_if_empty", "type", "boolean"),
             Map.of("key", "mode", "type", "enum", "values", List.of("fast", "safe")),
             Map.of("key", "names", "type", "list", "items", Map.of("type", "text")),
-            Map.of("key", "ratio", "type", "number"),
-            Map.of("key", "retries", "type", "integer"),
+            Map.of("key", "ratio", "type", "number", "default", 0.0),
+            Map.of("key", "retries", "type", "integer", "default", 0),
             Map.of("key", "target.folder", "type", "text"),
             Map.of("key", "target.token", "type", "text", "password", true)),
         withoutBaseKeys(result.get("properties")));
     assertFalse(((List<?>) result.get("otherKeys")).contains("names"), result.toString());
+  }
+
+  @Test
+  void aKeySaysWhatItIsForWhatItNamesAndItsDefault() throws Exception {
+    Map<String, Object> properties = new LinkedHashMap<>();
+    for (Object item : (List<?>) schema("action", "McpTestAction").get("properties")) {
+      properties.put((String) ((Map<?, ?>) item).get("key"), item);
+    }
+
+    assertEquals(
+        Map.of(
+            "key",
+            "store_name",
+            "type",
+            "text",
+            "metadataType",
+            "rdbms",
+            "default",
+            "main",
+            "description",
+            "The store to write to"),
+        properties.get("store_name"));
+    assertEquals(
+        Map.of(
+            "key",
+            "steps",
+            "type",
+            "list",
+            "items",
+            Map.of(
+                "type",
+                "object",
+                "properties",
+                List.of(
+                    Map.of("key", "name", "type", "text"),
+                    Map.of(
+                        "key",
+                        "target",
+                        "type",
+                        "object",
+                        "properties",
+                        List.of(
+                            Map.of("key", "folder", "type", "text"),
+                            Map.of("key", "token", "type", "text", "password", true)))))),
+        properties.get("steps"));
   }
 
   /** The properties of the action itself, without those every action has. */
@@ -209,7 +272,52 @@ class McpComponentToolsTest {
     assertThrows(IllegalArgumentException.class, () -> schema("database", "SQLITE"));
     assertThrows(
         IllegalArgumentException.class,
-        () -> McpComponentTools.getComponentSchema(Map.of("kind", "transform")));
+        () -> McpComponentTools.getComponentSchema(Map.of("pluginId", "Dummy")));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> McpComponentTools.getComponentSchema(Map.of("kind", "pipeline")));
+  }
+
+  @Test
+  void withoutAPluginTheSettingsOfEveryTransformOrActionAreListed() throws Exception {
+    MemoryMetadataProvider metadataProvider = new MemoryMetadataProvider();
+    for (String kind : List.of("transform", "action")) {
+      Map<String, Object> result = McpComponentTools.getComponentSchema(Map.of("kind", kind));
+      assertEquals(List.of("kind", "properties"), List.copyOf(result.keySet()));
+      for (Object item : (List<?>) result.get("properties")) {
+        Map<?, ?> property = (Map<?, ?>) item;
+        assertTrue(property.get("description").toString().contains(" "), property::toString);
+      }
+    }
+    Map<String, Object> transform =
+        McpComponentTools.getComponentSchema(Map.of("kind", "transform"));
+    List<?> settings = (List<?>) transform.get("properties");
+    List<String> keys = settings.stream().map(s -> ((Map<?, ?>) s).get("key").toString()).toList();
+    assertTrue(
+        keys.containsAll(List.of("copies", "distribute", "partitioning.method")), keys::toString);
+    // Those that need no partition schema are set as they are listed, on any transform
+    PipelineMeta pipelineMeta = new PipelineMeta();
+    PipelineEditor.apply(
+        pipelineMeta,
+        McpEdits.pipelineEdits(
+            List.of(
+                Map.of(
+                    "op",
+                    "add_transform",
+                    "name",
+                    "a",
+                    "pluginId",
+                    "Dummy",
+                    "x",
+                    1,
+                    "y",
+                    2,
+                    "properties",
+                    Map.of("copies", 2, "distribute", false, "description", "Does nothing")))),
+        metadataProvider);
+    assertEquals("2", pipelineMeta.findTransform("a").getCopiesString());
+    assertFalse(pipelineMeta.findTransform("a").isDistributes());
+    assertEquals("Does nothing", pipelineMeta.findTransform("a").getDescription());
   }
 
   /**
