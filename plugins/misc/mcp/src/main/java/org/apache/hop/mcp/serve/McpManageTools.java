@@ -662,12 +662,24 @@ public final class McpManageTools {
       if (!names.add(name)) {
         throw new IllegalArgumentException("Variable '" + name + "' is given twice");
       }
+      refuseSetting(name);
       String text = map.get(VALUE) == null ? null : map.get(VALUE).toString();
       String description = map.get(DESCRIPTION) == null ? null : map.get(DESCRIPTION).toString();
       refuseSecret(name, text, description);
       wanted.add(new Wanted(name, text, description));
     }
     return wanted;
+  }
+
+  /**
+   * Refuse a variable that sets up Hop itself, such as the one that names the file Hop puts at the
+   * top of what it saves: with those, a client would reach files that no tool lets it name.
+   */
+  private static void refuseSetting(String name) {
+    if (StringUtils.startsWithIgnoreCase(name, "HOP_") || "PROJECT_HOME".equalsIgnoreCase(name)) {
+      throw new IllegalArgumentException(
+          "'" + name + "' is a setting of Hop itself: only a person sets or removes it");
+    }
   }
 
   private void refuseSecret(String name, String value, String description) {
@@ -729,6 +741,7 @@ public final class McpManageTools {
 
   private static void refuseUnknown(List<String> names, List<DescribedVariable> variables) {
     for (String name : names) {
+      refuseSetting(name);
       if (find(variables, name) == null) {
         throw new IllegalArgumentException(
             "There is no variable '" + name + "' to remove. These are there: " + names(variables));

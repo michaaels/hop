@@ -925,6 +925,9 @@ A value is refused when the name of its variable, or the value itself, matches o
 The variable is created without a value: `toFillIn` names it, and a person fills it in, in `configFile` or in Hop GUI.
 The values that variables have are never returned.
 
+Variables that set up Hop itself, `PROJECT_HOME` and those that start with `HOP_`, are left to a person.
+One of them names the file that Hop puts at the top of what it saves, for example.
+
 `create_project` and `create_environment` create what isn't there yet.
 A name that is taken, a folder that has files, and a file that exists are refused, and when something fails halfway, what the call made is removed.
 No tool removes a project, an environment or a plugin.

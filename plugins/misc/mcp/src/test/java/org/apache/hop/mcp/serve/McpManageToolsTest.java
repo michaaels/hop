@@ -438,6 +438,31 @@ class McpManageToolsTest {
     assertFalse(result.containsKey("toFillIn"), result::toString);
   }
 
+  /** Such as the file Hop puts at the top of what it saves, which a client could then read. */
+  @Test
+  void aSettingOfHopItselfIsLeftToAPerson() throws Exception {
+    hop.project("sales", variable("HOP_LICENSE_HEADER_FILE", "header.txt", ""));
+    hop.environment("sales-dev", "sales");
+    for (String name : List.of("HOP_LICENSE_HEADER_FILE", "hop_metadata_folder", "PROJECT_HOME")) {
+      List<Map<String, Object>> variables = List.of(given(name, "/etc/passwd"));
+      for (McpTools.ToolCall call :
+          List.<McpTools.ToolCall>of(
+              a -> tools.createProject(Map.of("name", "new", "variables", variables)),
+              a ->
+                  tools.createEnvironment(
+                      Map.of("name", "new", "project", "sales", "variables", variables)),
+              a -> tools.setVariables(Map.of("environment", "sales-dev", "variables", variables)),
+              a -> tools.setVariables(Map.of("project", "sales", "remove", List.of(name))))) {
+        String message = message(IllegalArgumentException.class, call);
+        assertTrue(message.contains("setting of Hop itself"), message);
+      }
+    }
+    assertEquals(List.of("sales"), hop.listProjectNames());
+    assertEquals(
+        List.of(variable("HOP_LICENSE_HEADER_FILE", "header.txt", "")),
+        hop.getProjectVariables("sales", null));
+  }
+
   @Test
   void whatIsShownForASecretIsNoValue() throws Exception {
     hop.project("sales", variable("REGION", "EMEA", ""));
