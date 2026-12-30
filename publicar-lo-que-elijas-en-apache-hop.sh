@@ -284,6 +284,7 @@ Part of #10277 and #9052, the second step named there: the run scope with the re
 - The run configuration names the execution information location that shows what the server records: a *Remote location* on that server, or one that both reach, such as a database. The server records a run under an id of its own. It is found there by the id of its container, and that is the id the tools use.
 - Before anything is sent, the server has to answer and the location has to be readable. The message tells what is wrong, for example `answers with HTTP status 401`.
 - The remote engines stop following a run after one request that fails, while it goes on at the server. `McpRemoteRun` keeps asking, for up to 10 minutes of silence, and repeats a stop until the run has ended.
+- Hop's client for a server waits for up to 3 minutes when nothing comes back, as behind a connection that is down. `McpServerWait` gives a server 15 seconds to answer. What is read from it can take longer, as long as it answers when it is asked for its status. The tools say then that the server doesn't answer, and not how the execution goes.
 - What still runs on the server is stopped when `hop mcp serve` ends, also by a signal.
 
 **One change in the engine**
@@ -298,7 +299,7 @@ Part of #10277 and #9052, the second step named there: the run scope with the re
 
 **Tested**
 
-- `McpRemoteRunTest` runs pipelines and workflows on a Hop server inside the tests: a login that is refused, a server that is silent for 3 seconds, one that forgot the run, a pipeline it can't get ready, and the end of `hop mcp serve`.
+- `McpRemoteRunTest` runs pipelines and workflows on a Hop server inside the tests: a login that is refused, a server that is silent for 3 seconds, one that takes connections and never answers, one that forgot the run, a pipeline it can't get ready, and the end of `hop mcp serve`.
 - The second mcp integration test starts a Hop server and uses it.
 - Against Hop servers in processes of their own, 2.21 from this branch and the 2.20 release, with a Caching File, a File and a database location.
 - The network cut for 20 seconds during a run: it is still followed and stopped after that.
@@ -886,12 +887,14 @@ A remote pipeline or workflow now always ends, with an error when its status can
 - The finished listeners are called in all of these cases. Among other things, a load balancing run configuration records the end of the run there.
 - A finished listener that fails is no longer called again by the next poll, as the timer is now cancelled first.
 
+When nothing comes back at all, as when a firewall drops the packets, a poll only fails after 2 to 3 minutes, as Hop sets no time limit for its requests to a server. The run then ends after up to 15 minutes. I left that as it is.
+
 `HOP_SERVER_RETRIES` works as before, within each poll. The manual pages of both engines explain what happens when the server doesn't answer.
 
 **Tested**
 
 - New tests in `RemotePipelineEngineTest` and `RemoteWorkflowEngineTest`, for a lost answer, a server that stays away and one that doesn't know the run. They failed before.
-- `hop run` against a real Hop server, for the 8 cases of the issue. With 3 seconds without an answer, both runs end well. In the other cases both end with exit code 1 and the cause in the log. With `HOP_SERVER_RETRIES=3` they also get through 12 seconds.
+- `hop run` against a real Hop server, for the 8 cases of the issue. With 3 seconds without an answer, both runs end well. In the other cases both end with exit code 1 and the cause in the log. With `HOP_SERVER_RETRIES=3` they also get through 12 seconds. The same with a firewall that drops the packets, with fewer TCP retries to make it shorter.
 - All unit tests of `hop-engine` and the Airflow plugin, Spotless, Checkstyle and RAT. Not the full build.
 
 ------------------------

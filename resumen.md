@@ -57,7 +57,7 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Solo se ejecuta lo que deja auditoría.** Sin ella nadie podría saber cómo fue.
 - **Cuatro flujos a la vez por usuario, y dieciséis en total.** Se paran al cerrar el servidor MCP.
 - **En un servidor remoto, el flujo se para si la auditoría no lo muestra en 30 segundos.**
-- **Si la red se corta,** se sigue preguntando al servidor durante 10 minutos y la orden de parar se repite hasta que llega.
+- **Si la red se corta,** se sigue preguntando al servidor durante 10 minutos y la orden de parar se repite hasta que llega. El agente sabe en 30 segundos como mucho que el servidor no contesta. Antes podía esperar 3 minutos.
 - **Si matan el proceso de golpe,** lo que corre en un servidor remoto sigue. Desde aquí no se puede evitar, y la documentación lo dice.
 
 ## Comprobar (4)
@@ -80,7 +80,7 @@ Queda uno sin preparar: el de los archivos abiertos, que explica la propuesta de
 - **De principio a fin, solo por MCP, en un Hop 2.21 real y vacío:** un proyecto, un entorno, una conexión REST, otra de correo, la auditoría y un pipeline con parámetros. El pipeline falló, el registro dijo por qué, se corrigió y volvió a ejecutarse bien. Después se instaló un plugin y se usó tras reiniciar. La clave no salió en ninguna respuesta.
 - **Un agente que para por MCP cuatro pipelines mientras se preparan:** antes de estos arreglos se vaciaron las cuatro tablas. Ahora las cuatro conservan sus filas.
 - **Un Hop Server que se corta, se cae, se reinicia u olvida la ejecución:** ocho situaciones con `hop run` de verdad. Antes, tres esperaban para siempre con un pipeline y una con un workflow.
-- **Todo junto en `mcp-all`:** 3.415 pruebas del motor, de los proyectos, del Marketplace y del MCP. Solo falló una de las inestables que explico abajo. También 266 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
+- **Todo junto en `mcp-all`:** 3.418 pruebas del motor, de los proyectos, del Marketplace y del MCP. Solo falló una de las inestables que explico abajo. También 266 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
 - **El guion:** 29 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
