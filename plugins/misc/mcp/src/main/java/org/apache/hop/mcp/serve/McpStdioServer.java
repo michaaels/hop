@@ -124,7 +124,8 @@ public final class McpStdioServer {
           " start_execution runs a pipeline or workflow of the project for real, with all it does to"
               + " data and other systems: call it only for one the person asked for or agreed to;"
               + " stop_execution stops it. verify_file checks one with the databases and other"
-              + " systems it uses, and test_connection tests a connection.");
+              + " systems it uses, and test_connection tests a connection. list_tables and get_table"
+              + " tell which tables and columns a database has: look there rather than guess.");
     }
     // Last, so it is read with the tools it is about
     instructions.append(' ').append(McpTools.PROJECT_DATA_NOTICE);

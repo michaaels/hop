@@ -207,13 +207,15 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Run tools|`stop_execution`|Stops an execution the caller started.
 |Run tools|`verify_file`|Verifies a pipeline or workflow of the project, as the _Verify_ button of Hop GUI does. See <<_verifying_a_file>>.
 |Run tools|`test_connection`|Tests a database connection, Hop server or execution information location of the project. See <<_testing_a_connection>>.
+|Run tools|`list_tables`|Lists the tables and views of a database connection of the project. See <<_looking_at_a_database>>.
+|Run tools|`get_table`|Describes one of them: its columns and its primary key.
 |===
 
 *Read tools* is on by default, *Propose tools*, *Apply tools* and *Run tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
 The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_execution_log` and `lint_file` are read-only; `apply_proposal` is the only tool that writes to the project itself.
 What `start_execution` starts can do anything Hop can.
-`verify_file` and `test_connection` run no pipeline or workflow, but reach the systems those use.
+The other run tools run no pipeline or workflow, but reach the systems those use.
 
 === Tools of other plugins
 
@@ -520,7 +522,37 @@ The message is what the driver or the other side answered, with secrets masked a
 A connection that doesn't answer within 45 seconds isn't `ok` either.
 Connections of other types have no test here yet.
 
-The server does 4 of these checks and tests at the same time, and logs who asked for them.
+=== Looking at a database
+
+An assistant that writes a pipeline has to know the tables it reads and writes.
+`list_tables` takes the name of a database `connection` of the project, and lists its tables and views with their schema.
+Optional are a `schema`, a text to `search` in the names, and a `limit`.
+The tables that a database keeps for itself are left out.
+
+`get_table` takes the `connection`, the `table`, and its `schema` when several have a table of that name:
+
+[source,json]
+----
+{
+  "connection": "warehouse",
+  "schema": "sales",
+  "name": "orders",
+  "primaryKey": ["id"],
+  "columns": [
+    { "name": "id", "type": "serial", "hopType": "Integer", "nullable": false, "hasDefault": true, "autoIncrement": true },
+    { "name": "customer", "type": "varchar(50)", "hopType": "String", "nullable": false },
+    { "name": "shipped", "type": "timestamptz", "hopType": "Date", "nullable": true, "comment": "Empty until it left the warehouse" }
+  ]
+}
+----
+
+`type` is the type in the database, and `hopType` the data type Hop gives such a column, when the catalog of the database tells.
+A row needs a value for a column that isn't `nullable`, unless it says `hasDefault` or `autoIncrement`.
+On a database without schemas, such as MySQL, the `schema` is the database.
+
+Both read the catalog of the database, and never the rows of a table: to see data, run a pipeline that reads it.
+
+The server does 4 of these checks, tests and looks at the same time, and logs who asked for them.
 
 === Property keys of a plugin
 
@@ -721,6 +753,7 @@ What each scope gives:
 * *Apply tools*: `apply_proposal` writes a proposal to the project.
 * *Run tools*: whatever the pipelines and workflows of the project do, on this machine and with the variables of the project, passwords included: write data, run SQL, scripts and programs, and reach other systems.
 `verify_file` and `test_connection` tell what those systems answer, which can quote settings.
+`list_tables` and `get_table` tell the names, columns and comments of the tables that the connections of the project can see, and none of their rows.
 With *Propose tools* and *Apply tools* on as well, the client can write what it runs.
 That gives it the same access as someone who works in Hop GUI on this machine, also to secrets that no tool shows.
 

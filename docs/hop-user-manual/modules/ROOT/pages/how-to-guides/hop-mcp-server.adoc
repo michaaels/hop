@@ -234,8 +234,10 @@ It can also find out what is wrong before it runs anything:
 
 * "Test all database connections of this project."
 * "Verify `mcp-guide/hello.hpl`."
+* "Which columns does the table `orders` of `warehouse` have?"
 
 `test_connection` connects to a database or Hop server of the project, and `verify_file` does what the _Verify_ button of Hop GUI does.
+`list_tables` and `get_table` look at the tables of a database, so the assistant doesn't have to guess what they are called.
 
 == What the assistant sees, and what it doesn't
 

@@ -68,7 +68,9 @@ class McpCallerRunToolsTest {
             McpRunTools.START_EXECUTION,
             McpRunTools.STOP_EXECUTION,
             McpCheckTools.VERIFY_FILE,
-            McpCheckTools.TEST_CONNECTION);
+            McpCheckTools.TEST_CONNECTION,
+            McpDatabaseTools.LIST_TABLES,
+            McpDatabaseTools.GET_TABLE);
     McpCallerRunTools tools = callerTools();
     assertEquals(names, names(tools.definitions()));
     assertEquals(names, names(tools.forCaller(new McpCaller("alice", Set.of(McpScope.RUN)))));

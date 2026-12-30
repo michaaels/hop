@@ -1,0 +1,12 @@
+{
+  "rdbms": {
+    "SQLITE": {
+      "databaseName": "${PROJECT_HOME}/output/knowledge.db",
+      "pluginId": "SQLITE",
+      "accessType": 0,
+      "pluginName": "SQLite",
+      "attributes": {}
+    }
+  },
+  "name": "knowledge"
+}

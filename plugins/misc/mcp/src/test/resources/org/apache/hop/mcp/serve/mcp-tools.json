@@ -650,5 +650,63 @@
       "idempotentHint" : true,
       "openWorldHint" : true
     }
+  }, {
+    "name" : "list_tables",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "connection" : {
+          "type" : "string",
+          "description" : "The name of the database connection (metadata type rdbms)"
+        },
+        "schema" : {
+          "type" : "string",
+          "description" : "Only this schema, or database for one without schemas, such as MySQL"
+        },
+        "search" : {
+          "type" : "string",
+          "description" : "Only names that contain this text, ignoring case"
+        },
+        "limit" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 1000,
+          "description" : "The most to return, 200 by default"
+        }
+      },
+      "required" : [ "connection" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : true,
+      "destructiveHint" : false,
+      "idempotentHint" : true,
+      "openWorldHint" : true
+    }
+  }, {
+    "name" : "get_table",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "connection" : {
+          "type" : "string",
+          "description" : "The name of the database connection (metadata type rdbms)"
+        },
+        "schema" : {
+          "type" : "string",
+          "description" : "The schema of the table, or its database for one without schemas, such as MySQL. Needed when several have a table of this name"
+        },
+        "table" : {
+          "type" : "string",
+          "description" : "The name of the table or view, as list_tables gives it"
+        }
+      },
+      "required" : [ "connection", "table" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : true,
+      "destructiveHint" : false,
+      "idempotentHint" : true,
+      "openWorldHint" : true
+    }
   } ]
 }

@@ -67,8 +67,8 @@ import org.apache.hop.workflow.engines.local.LocalWorkflowRunConfiguration;
  * is read from the execution information location its run configuration names, with the tools of
  * {@link McpExecutionTools}, so nothing is started without one.
  *
- * <p>The scope also has the tools of {@link McpCheckTools}, which run nothing but reach the same
- * systems.
+ * <p>The scope also has the tools of {@link McpCheckTools} and {@link McpDatabaseTools}, which run
+ * nothing but reach the same systems.
  */
 public final class McpRunTools implements AutoCloseable {
   public static final String START_EXECUTION = "start_execution";
@@ -95,7 +95,9 @@ public final class McpRunTools implements AutoCloseable {
   private final ILogChannel log;
   private final Duration startWait;
   private final McpRuns runs;
+  private final McpConnections connections;
   private final McpCheckTools checks;
+  private final McpDatabaseTools databases;
   private final String owner;
 
   /**
@@ -134,14 +136,7 @@ public final class McpRunTools implements AutoCloseable {
         log,
         startWait,
         new McpRuns(log),
-        new McpCheckTools(
-            projectHome,
-            excludedFiles,
-            variables,
-            metadataProvider,
-            redactor,
-            log,
-            McpCheckTools.WAIT),
+        new McpConnections(variables, metadataProvider, redactor, McpConnections.WAIT),
         null);
   }
 
@@ -154,7 +149,7 @@ public final class McpRunTools implements AutoCloseable {
       ILogChannel log,
       Duration startWait,
       McpRuns runs,
-      McpCheckTools checks,
+      McpConnections connections,
       String owner) {
     this.projectHome = projectHome;
     this.excludedFiles = excludedFiles;
@@ -164,7 +159,11 @@ public final class McpRunTools implements AutoCloseable {
     this.log = log;
     this.startWait = startWait;
     this.runs = runs;
-    this.checks = checks;
+    this.connections = connections;
+    this.checks =
+        new McpCheckTools(
+            projectHome, excludedFiles, variables, metadataProvider, redactor, log, connections);
+    this.databases = new McpDatabaseTools(variables, redactor, log, connections);
     this.owner = owner;
   }
 
@@ -183,7 +182,7 @@ public final class McpRunTools implements AutoCloseable {
         log,
         startWait,
         runs,
-        checks,
+        connections,
         owner);
   }
 
@@ -197,6 +196,7 @@ public final class McpRunTools implements AutoCloseable {
   public List<SyncToolSpecification> specifications(McpJsonMapper jsonMapper) {
     List<SyncToolSpecification> specifications = new ArrayList<>(runSpecifications(jsonMapper));
     specifications.addAll(checks.specifications(jsonMapper, owner));
+    specifications.addAll(databases.specifications(jsonMapper, owner));
     return specifications;
   }
 
