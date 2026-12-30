@@ -1,6 +1,6 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entregas en Apache Hop. Hay tres más que ya se pueden publicar: la 10, la 11 y la 12. Las demás esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. El 29 y el 30 de diciembre publicaste quince entregas en Apache Hop. Las demás esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
@@ -23,9 +23,9 @@ Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entre
 | 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Publicada: [#10320](https://github.com/apache/hop/pull/10320) |
 | 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
 | 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Publicada: [#10322](https://github.com/apache/hop/pull/10322) |
-| 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Lista para publicar |
-| 11. Deshacer un cambio aplicado | `mcp-undo-proposal` | Lista para publicar |
-| 12. Comparar dos flujos | `mcp-compare-files` | Lista para publicar |
+| 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Publicada: [#10325](https://github.com/apache/hop/pull/10325) |
+| 11. Deshacer un cambio aplicado | `mcp-undo-proposal` | Publicada: [#10327](https://github.com/apache/hop/pull/10327) |
+| 12. Comparar dos flujos | `mcp-compare-files` | Publicada: [#10329](https://github.com/apache/hop/pull/10329) |
 | 13. Comparar dos entornos | `mcp-compare-environments` | Cuando fusionen la 9 |
 | 14. Ver filas de muestra de una ejecución | `mcp-execution-rows` | Cuando fusionen la 2 |
 

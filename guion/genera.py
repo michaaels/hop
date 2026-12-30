@@ -11,7 +11,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 FIN = "FIN_DEL_TEXTO"
 
 # Los pull requests con una respuesta pendiente en textos/<número>.comment.md
-RESPUESTAS = ["10302", "10276", "10304", "10310"]
+RESPUESTAS = ["10314", "10316"]
 
 # entrega, rama, en qué se apoya (pull request, rama o nada), título del aviso si le falta, título
 # del pull request y qué es
