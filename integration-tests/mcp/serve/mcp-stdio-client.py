@@ -45,7 +45,7 @@ READ_TOOLS = ["list_nodes", "get_node", "search_nodes", "get_component_schema",
               "get_documentation", "get_metadata_schema", "validate_file", "list_executions", "get_execution"]
 PROPOSE_TOOLS = ["propose_pipeline_change", "propose_workflow_change", "propose_metadata_change",
                  "propose_metadata_object", "get_proposal", "list_proposals", "get_transform",
-                 "get_action", "get_metadata_object", "get_execution_log"]
+                 "get_action", "get_metadata_object", "compare_files", "get_execution_log"]
 RUN_TOOLS = ["start_execution", "stop_execution", "verify_file", "test_connection"]
 # Of the Hop server in metadata/server/mcp-server.json
 SERVER_PORT = 18690
@@ -515,6 +515,13 @@ def read_parts(client):
     check(error and "leave the project home" in message,
           "get_action refuses a path outside the project home: %s" % message)
 
+    error, result = client.call("compare_files", {
+        "path": "subject/load-orders.hpl", "otherPath": "subject/load-orders.hpl"})
+    check(not error and result["same"] is True, "compare_files finds a file the same as itself: %s" % result)
+    error, message = client.call("compare_files", {
+        "path": "subject/load-orders.hpl", "otherPath": "archive/old-load.hpl"})
+    check(error and "excluded" in message, "compare_files refuses an excluded file: %s" % message)
+
 
 def executions(client):
     """The script ran load-orders.hpl, which can't connect, old-load.hpl, which is excluded, and
@@ -717,6 +724,15 @@ def apply(client, tools, home):
     check(not error and "<name>Audit</name>" in open(file, encoding="utf-8").read() and "undoUntil" in applied,
           "proposed again, the change is applied: %s" % applied)
 
+    # Compared with the pipeline of the project: another transform, and one with another name
+    error, result = client.call("compare_files", {"path": "subject/load-orders.hpl", "otherPath": path})
+    only = {} if error else result.get("onlyInPath", {})
+    check(not error and result["same"] is False
+          and [t["name"] for t in only.get("transforms", [])] == ["Read orders"]
+          and only.get("hops") == [{"from": "Read orders", "to": "Done", "enabled": True}]
+          and {"name": "Done", "otherName": "Start"} in result.get("renamed", []),
+          "compare_files tells how two pipelines differ: %s" % result)
+
     # Undone, the file is as it was, also what someone else wrote in it. The proposal before that
     # one can't be undone: the file changed since
     error, undone = client.call("undo_proposal", {"id": again.get("id")})
@@ -757,6 +773,10 @@ def apply(client, tools, home):
     error, undone = client.call("undo_proposal", {"id": metadata.get("id")})
     check(not error and undone.get("undone") and not os.path.exists(file),
           "undone, the new connection is gone: %s" % undone)
+    error, metadata = client.call("propose_metadata_object", {
+        "type": "rdbms", "object": connection(APPLIED_CONNECTION, "${WAREHOUSE_PASSWORD}")})
+    error, applied = client.call("apply_proposal", {"id": metadata.get("id")})
+    check(not error and os.path.exists(file), "it can be created again: %s" % applied)
 
     # Of the connection only what the change names is saved again
     def change_port(port):
@@ -771,6 +791,10 @@ def apply(client, tools, home):
     postgres["port"] = "6432"
     check(not error and json.load(open(file, encoding="utf-8")) == saved,
           "applied, the connection has the new port and is the same otherwise: %s" % applied)
+    error, undone = client.call("undo_proposal", {"id": change.get("id")})
+    postgres["port"] = "5432"
+    check(not error and json.load(open(file, encoding="utf-8")) == saved,
+          "undone, the connection has its port back: %s" % undone)
     error, change = change_port("7432")
     with open(file, "a", encoding="utf-8") as appended:
         appended.write("\n")
