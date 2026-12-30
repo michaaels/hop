@@ -352,6 +352,7 @@ public final class McpApplyTools {
 
   private static boolean exists(McpProposeTools.ProjectFile file) throws HopException {
     try {
+      file.file().refresh();
       return file.file().exists();
     } catch (IOException e) {
       throw new HopException("Unable to find '" + file.path() + "' in the project home", e);
