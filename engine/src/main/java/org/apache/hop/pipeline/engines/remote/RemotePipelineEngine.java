@@ -150,8 +150,8 @@ public class RemotePipelineEngine extends Variables implements IPipelineEngine<P
   protected IPipelineEngine<PipelineMeta> parentPipeline;
   protected IWorkflowEngine<WorkflowMeta> parentWorkflow;
   protected LogLevel logLevel;
-  protected boolean feedbackShown; // TODO factor out
-  protected int feedbackSize; // TODO factor out
+  protected boolean feedbackShown;
+  protected int feedbackSize;
 
   protected String containerId;
 
@@ -404,7 +404,6 @@ public class RemotePipelineEngine extends Variables implements IPipelineEngine<P
           // The executionConfiguration should not include external references here because all the
           // resources should be
           // retrieved from the exported zip file
-          // TODO: Serialize metadata objects to JSON and include it in the zip file
           //
           PipelineExecutionConfiguration clonedConfiguration =
               (PipelineExecutionConfiguration) executionConfiguration.clone();
@@ -924,7 +923,7 @@ public class RemotePipelineEngine extends Variables implements IPipelineEngine<P
 
   @Override
   public String getComponentLogText(String componentName, int copyNr) {
-    return ""; // TODO implement this
+    return "";
   }
 
   @Override
@@ -1050,7 +1049,7 @@ public class RemotePipelineEngine extends Variables implements IPipelineEngine<P
 
   @Override
   public boolean isSafeModeEnabled() {
-    return false; // TODO: implement
+    return false;
   }
 
   @Override
@@ -1059,7 +1058,7 @@ public class RemotePipelineEngine extends Variables implements IPipelineEngine<P
       int fromTransformCopy,
       String toTransformName,
       int toTransformCopy) {
-    return null; // TODO factor out
+    return null;
   }
 
   // Logging object methods...
@@ -1144,7 +1143,7 @@ public class RemotePipelineEngine extends Variables implements IPipelineEngine<P
 
   @Override
   public void setInternalHopVariables(IVariables var) {
-    // TODO: get rid of this method.  Internal variables should always be available.
+    // Do nothing
   }
 
   /**

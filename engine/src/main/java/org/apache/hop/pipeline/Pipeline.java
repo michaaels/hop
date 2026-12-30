@@ -2449,7 +2449,7 @@ public abstract class Pipeline
    */
   public void calculateBatchIdAndDateRange() throws HopPipelineException {
 
-    // TODO: implement date ranges using the audit manager API
+    // Do nothing
   }
 
   /**
@@ -2458,7 +2458,7 @@ public abstract class Pipeline
    * @throws HopPipelineException the hop pipeline exception
    */
   public void beginProcessing() throws HopPipelineException {
-    // TODO: inform the active audit manager that the pipeline started processing
+    // Do nothing
   }
 
   /**
@@ -3794,10 +3794,6 @@ public abstract class Pipeline
     // trapping rows that need to be sorted.
     // This threshold buys us some time to get the sorting close before
     // starting to decrease the window size.
-    //
-    // TODO: this could become much smarter by tracking row movement
-    // and reacting to that each outer iteration verses
-    // using a threshold.
     //
     // After this many iterations enable trimming inner iteration
     // window on no change being detected.
