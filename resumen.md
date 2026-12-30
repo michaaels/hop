@@ -1,6 +1,6 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entregas en Apache Hop. Hay tres más que ya se pueden publicar: la 10, la 11 y la 12. Las demás esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` enseña solo lo que ya se puede publicar y hace una sola pregunta.
+Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entregas en Apache Hop. Hay tres más que ya se pueden publicar: la 10, la 11 y la 12. Las demás esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
@@ -96,7 +96,7 @@ Queda uno sin preparar: el de los archivos abiertos, que explica la propuesta de
 - **Encontrar un error en los datos, solo por MCP:** una carga acababa bien, pero con los importes mal. El agente vio en las filas de muestra en qué paso se estropeaban, lo corrigió, comparó las dos versiones y la volvió a ejecutar, aquí y en un Hop Server. También deshizo un cambio equivocado. La clave de la tabla no salió en ninguna respuesta.
 - **Todo junto en `mcp-all`:** 3.465 pruebas del motor, de los proyectos, del Marketplace y del MCP, sin ningún fallo. Hop se salta 17 de ellas en esta máquina. También 281 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
-- **El guion:** 22 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- **El guion:** 30 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
 - **Una prueba de Hop falla en mi máquina,** `HopSvgGraphics2DTest`, porque le falta un tipo de letra. También falla sin mis cambios.
 - **Cuatro pruebas de Hop fallan de vez en cuando,** también sin mis cambios: `finishedListenerFailureStillCompletesAndRestoresContext`, `failingPipelineCompletedExtensionPointIsCountedBeforeWaitersAreReleased`, `aDriverPreparesEveryConnectedTransformOnce` y `workflowSignalledBeforeItStartsIsStopped`. Si alguna sale en rojo en un pull request, basta con repetirla. La última la arregla la 1a.
