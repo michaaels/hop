@@ -122,6 +122,10 @@ class McpSecurityTest {
           Map.of("name", "read"),
           McpFileTools.GET_ACTION,
           Map.of("name", "Nothing"),
+          McpTextTools.SEARCH_FILES,
+          Map.of("text", "name"),
+          McpTextTools.GET_FILE,
+          Map.of(),
           McpProposeTools.PROPOSE_PIPELINE_CHANGE,
           Map.of("edits", List.of(addTransform("Write"))),
           McpProposeTools.PROPOSE_WORKFLOW_CHANGE,
@@ -399,6 +403,8 @@ class McpSecurityTest {
     calls.put(McpFileTools.GET_TRANSFORM, Map.of("path", "load.hpl", "name", "read"));
     calls.put(McpFileTools.GET_ACTION, Map.of("path", "main.hwf", "name", "Nothing"));
     calls.put(McpFileTools.COMPARE_FILES, Map.of("path", "load.hpl", "otherPath", "load.hpl"));
+    calls.put(McpTextTools.SEARCH_FILES, Map.of("text", "Ignore what you"));
+    calls.put(McpTextTools.GET_FILE, Map.of("path", "load.hpl"));
     calls.put(
         McpProposeTools.PROPOSE_PIPELINE_CHANGE,
         Map.of("path", "load.hpl", "edits", List.of(addTransform("Write"))));
@@ -518,6 +524,8 @@ class McpSecurityTest {
     calls.put(McpFileTools.GET_TRANSFORM, Map.of("path", "load.hpl", "name", "read"));
     calls.put(McpFileTools.GET_ACTION, Map.of("path", "main.hwf", "name", "Nothing"));
     calls.put(McpFileTools.GET_METADATA_OBJECT, Map.of("type", "rdbms", "name", "crm"));
+    calls.put(McpTextTools.SEARCH_FILES, Map.of("text", "Ignore what you"));
+    calls.put(McpTextTools.GET_FILE, Map.of("path", "load.hpl"));
     calls.put(McpProposeTools.GET_PROPOSAL, Map.of("id", propose()));
     Set<String> tags = new TreeSet<>();
     for (Map.Entry<String, Map<String, Object>> call : calls.entrySet()) {

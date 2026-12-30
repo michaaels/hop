@@ -219,6 +219,8 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Propose tools|`list_proposals`|Lists the proposals the server keeps.
 |Propose tools|`get_transform`|Returns the XML of one transform of a pipeline of the project as it is now, as `replace_transform` takes it. See <<_reading_a_transform_or_action>>.
 |Propose tools|`get_action`|The same for an action of a workflow, as `replace_action` takes it.
+|Propose tools|`search_files`|Finds where the project uses a text, such as a column or a URL. See <<_finding_a_text_in_the_project>>.
+|Propose tools|`get_file`|Returns a pipeline or workflow as a whole, or a script or documentation of the project.
 |Propose tools|`get_execution_log`|Returns the log of an execution, and its failure with the message. See <<_the_log_of_an_execution>>.
 |Propose tools|`get_metadata_object`|Returns the settings of one metadata object of the project as it is now, as JSON and without its secrets. See <<_changing_a_metadata_object>>.
 |Propose tools|`compare_files`|Compares two pipelines, or two workflows, of the project as they are now. See <<_comparing_two_files>>.
@@ -244,7 +246,7 @@ What the server offers depends on the scopes the MCP configuration allows.
 
 *Read tools* is on by default, *Propose tools*, *Apply tools*, *Run tools* and *Manage tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
-The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `get_execution_log`, `get_execution_rows`, `lint_file`, `list_projects`, `compare_environments` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
+The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `search_files`, `get_file`, `get_execution_log`, `get_execution_rows`, `lint_file`, `list_projects`, `compare_environments` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
 What `start_execution` starts can do anything Hop can.
 The other run tools run no pipeline or workflow, but reach the systems those use.
 
@@ -881,6 +883,38 @@ A setting that is empty in one file and left out of the other doesn't count eith
 All diffs together have up to 50,000 characters: `settings` is cut off there, and a transform or action whose diff doesn't fit comes without it.
 A `note` says so, and `name` compares that one by itself.
 
+=== Finding a text in the project
+
+The harvest keeps no settings, so `search_nodes` can't tell where a column is used, or a URL.
+`search_files` looks for a `text` in the files themselves, ignoring case:
+
+[source,json]
+----
+{
+  "matches": [
+    {
+      "path": "subject/load-orders.hpl",
+      "part": "transform 'Read orders' (TableInput)",
+      "property": "sql",
+      "text": "SELECT order_id, customer_id"
+    },
+    {
+      "path": "sql/report.sql",
+      "line": 12,
+      "text": "GROUP BY customer_id"
+    }
+  ]
+}
+----
+
+A match is a line of a setting of a pipeline or workflow, with the transform or action that has it, or a line of a script or documentation: a file that ends in `.sql`, `.sh`, `.bat`, `.ps1`, `.py`, `.js`, `.md` or `.adoc`.
+A `path` limits the search to a file or folder, and `limit` is the most matches it returns, 50 by default.
+
+`get_file` returns one of those files, or a pipeline or workflow as a whole, a thousand lines at a time by default.
+
+Neither serves the metadata, configuration and data files of the project, hidden files, or *Excluded files*.
+Secrets are left out before the search, so a search can't tell what one is.
+
 === New metadata objects
 
 `propose_metadata_object` proposes a new metadata object, of any type the Hop installation has, from JSON as `get_metadata_schema` describes it, for example:
@@ -1152,7 +1186,7 @@ Over HTTP a caller is who its access token says it is, and the scopes of the tok
 What each scope gives:
 
 * *Read tools*: the names, descriptions and types the harvest stored, the schemas of the metadata types, this user manual, what `validate_file` finds in a file of the project, and when its pipelines and workflows ran, with their status, row counts and the kind of a failure. No settings of transforms or actions.
-* *Propose tools*: the settings of pipelines, workflows and metadata objects as well, such as SQL, URLs and the host and user of a database connection, in diffs, proposals and what `get_transform`, `get_action`, `get_metadata_object` and `compare_files` return, and in the findings of `lint_file`, which can quote a setting, and what their executions logged, which can hold data. Nothing is written, and nothing a proposal holds is run.
+* *Propose tools*: the settings of pipelines, workflows and metadata objects as well, such as SQL, URLs and the host and user of a database connection, in diffs, proposals and what `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `search_files` and `get_file` return, the scripts and documentation of the project, and in the findings of `lint_file`, which can quote a setting, and what their executions logged, which can hold data. Nothing is written, and nothing a proposal holds is run.
 * *Apply tools*: `apply_proposal` writes a proposal to the project, and `undo_proposal` puts back what was there before.
 * *Run tools*: whatever the pipelines and workflows of the project do, on this machine or a Hop server of the project, and with the variables of the project, passwords included: write data, run SQL, scripts and programs, and reach other systems.
 `verify_file` and `test_connection` tell what those systems answer, which can quote settings.

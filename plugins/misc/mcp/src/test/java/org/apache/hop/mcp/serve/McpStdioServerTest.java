@@ -214,6 +214,8 @@ class McpStdioServerTest {
               Map.entry(McpFileTools.GET_ACTION, true),
               Map.entry(McpFileTools.GET_METADATA_OBJECT, true),
               Map.entry(McpFileTools.COMPARE_FILES, true),
+              Map.entry(McpTextTools.SEARCH_FILES, true),
+              Map.entry(McpTextTools.GET_FILE, true),
               Map.entry(McpExecutionTools.GET_EXECUTION_LOG, true)),
           readOnly);
 
