@@ -953,7 +953,7 @@ done
 # Las descripciones de tus pull requests que llevan la misma nota: su número y el texto sin ella
 export NOTA_PR='\s*🤖 Generated with \[Claude Code\]\(https://claude\.com/claude-code\)\s*(https://claude\.ai/code/\S+)?\s*$'
 : > "$carpeta/descripciones"
-for n in 10327 10329; do
+for n in ; do
   sin_nota=$(pide "repos/$REPO/pulls/$n" \
     'select(.user.login == env.CUENTA and (.body | test(env.NOTA_PR))) | .body | sub(env.NOTA_PR; "")')
   if [ -n "$sin_nota" ]; then

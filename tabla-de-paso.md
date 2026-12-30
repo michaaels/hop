@@ -28,7 +28,7 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | `hop_schema_compare` | `list_tables`, `get_table` | 17 |
 | **Crear y cambiar flujos** | | |
 | `hop_component_schema` | `get_component_schema`, y `get_documentation` para leer el manual | En Hop, [#10320](https://github.com/apache/hop/pull/10320) y [#10318](https://github.com/apache/hop/pull/10318) |
-| `hop_prepare_correction_plan`, `hop_mutate_definition` | `propose_pipeline_change`, `propose_workflow_change` | En Hop; parámetros y errores en la 8, ordenar el dibujo en la 16 |
+| `hop_prepare_correction_plan`, `hop_mutate_definition` | `propose_pipeline_change`, `propose_workflow_change` | En Hop; parámetros y errores en la 8, ordenar el dibujo en [#10337](https://github.com/apache/hop/pull/10337) |
 | `hop_correction_plan_status` | `get_proposal`, `list_proposals` | En Hop |
 | `hop_apply_correction_plan` | `apply_proposal`, `reject_proposal` | En Hop |
 | `hop_rollback_mutation` | `undo_proposal` | [#10327](https://github.com/apache/hop/pull/10327) |
@@ -41,7 +41,7 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | `hop_diagnose_execution` | `get_execution` dice qué paso falló y de qué tipo es el fallo; el detalle, en `get_execution_log` | [#10274](https://github.com/apache/hop/pull/10274) |
 | `hop_data_profile` | `get_execution_rows` | 14 |
 | **Trabajar a la vez que una persona** | | |
-| `hop_live_ui_status`, Live Sync en Hop y en Hop Web | Sin programar: primero hay que acordar cómo | Propuesta 5 |
+| `hop_live_ui_status`, Live Sync en Hop y en Hop Web | Sin programar: primero hay que acordar cómo | Propuesta [#10335](https://github.com/apache/hop/issues/10335) |
 
 ## Lo que no pasa
 
@@ -53,4 +53,4 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 - Crear proyectos y entornos, e instalar plugins: [#10322](https://github.com/apache/hop/pull/10322).
 - Crear y cambiar cualquier tipo de conexión, como REST o correo.
 - Leer el manual de Hop: [#10318](https://github.com/apache/hop/pull/10318).
-- Que Hop pregunte antes de pisar un archivo que cambió el agente: 1j.
+- Que Hop pregunte antes de pisar un archivo que cambió el agente: [#10334](https://github.com/apache/hop/pull/10334).

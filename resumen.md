@@ -1,6 +1,6 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Hay diecisiete pull requests en Apache Hop: cuatro fusionados, once aprobados y dos por revisar. Tres entregas más están listas para publicar, y nueve esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache Hop: cuatro fusionados, once aprobados y cuatro por revisar. Nueve entregas más esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
@@ -15,11 +15,11 @@ Todo está en ramas de `michaaels/hop`. Hay diecisiete pull requests en Apache H
 | 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | **Fusionada**: [#10312](https://github.com/apache/hop/pull/10312) |
 | 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Aprobada: [#10314](https://github.com/apache/hop/pull/10314) |
 | 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Aprobada: [#10316](https://github.com/apache/hop/pull/10316) |
-| 1j. Guardar una pestaña pisa sin avisar lo que otro escribió en el archivo | `gui-save-asks-first` | Lista para publicar |
+| 1j. Guardar una pestaña pisa sin avisar lo que otro escribió en el archivo | `gui-save-asks-first` | Sin revisar: [#10334](https://github.com/apache/hop/pull/10334) |
 | 2. Ejecutar y parar flujos en local | `mcp-run-scope` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 | 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
 | 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
-| 5. Propuesta de Live Sync, sin código | | Lista para publicar |
+| 5. Propuesta de Live Sync, sin código | | Publicada, sin respuesta todavía: [#10335](https://github.com/apache/hop/issues/10335) |
 | 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Aprobada: [#10318](https://github.com/apache/hop/pull/10318) |
 | 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Aprobada: [#10320](https://github.com/apache/hop/pull/10320) |
 | 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
@@ -30,7 +30,7 @@ Todo está en ramas de `michaaels/hop`. Hay diecisiete pull requests en Apache H
 | 13. Comparar dos entornos | `mcp-compare-environments` | Cuando fusionen la 9 |
 | 14. Ver filas de muestra de una ejecución | `mcp-execution-rows` | Cuando fusionen la 2 |
 | 15. Tapar la clave de un parámetro o una variable | `mcp-xml-named-secrets` | Cuando fusionen [#10276](https://github.com/apache/hop/pull/10276) |
-| 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Lista para publicar |
+| 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Sin revisar: [#10337](https://github.com/apache/hop/pull/10337) |
 | 17. Ver las tablas y columnas de una base de datos | `mcp-database-tables` | Cuando fusionen la 4 |
 | 18. Buscar un texto en los flujos y scripts | `mcp-search-files` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 

@@ -3,10 +3,10 @@
 Texts for issues and pull requests for Apache Hop. This branch isn't meant to be merged: it has no code of Hop.
 
 - `textos/` has the text of every issue and pull request. The ones that are published:
-  - fixes: `stop-starting-workflow` (1a), `workflow-status-without-result` (1b), `server-login-utf8` (1c), `mcp-answer-on-missing-class` (1d), `replace-keeps-error-handling` (1e), `save-enum-with-body` (1f), `remote-run-always-ends` (1g), `stop-preparing-pipeline` (1h) and `stopped-does-not-empty-table` (1i);
+  - fixes: `stop-starting-workflow` (1a), `workflow-status-without-result` (1b), `server-login-utf8` (1c), `mcp-answer-on-missing-class` (1d), `replace-keeps-error-handling` (1e), `save-enum-with-body` (1f), `remote-run-always-ends` (1g), `stop-preparing-pipeline` (1h), `stopped-does-not-empty-table` (1i) and `gui-save-asks-first` (1j);
   - building: `mcp-get-documentation` (6), `mcp-all-options` (7) and `mcp-manage-scope` (9);
-  - `mcp-table-uses` (10), `mcp-undo-proposal` (11) and `mcp-compare-files` (12).
-- The ones that are ready: `gui-save-asks-first` (1j), `mcp-arrange` (16) and the proposal for Live Sync (5), on how a person in Hop GUI and an agent can work on the same project.
+  - `mcp-table-uses` (10), `mcp-undo-proposal` (11), `mcp-compare-files` (12) and `mcp-arrange` (16);
+  - the proposal for Live Sync (5): how a person in Hop GUI and an agent can work on the same project.
 - The ones that wait for something else to be merged:
   - running: `mcp-run-scope` (2), `mcp-run-remote` (3), `mcp-run-checks` (4), `mcp-execution-rows` (14) and `mcp-database-tables` (17);
   - building: `mcp-pipeline-settings` (8) and `mcp-compare-environments` (13);

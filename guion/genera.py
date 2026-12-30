@@ -17,7 +17,7 @@ RESPUESTAS = []
 CON_NOTA = []
 
 # Los pull requests que la llevan en la descripción
-CON_NOTA_PR = ["10327", "10329"]
+CON_NOTA_PR = []
 
 # entrega, rama, en qué se apoya (pull request, rama o nada), título del aviso si le falta, título
 # del pull request y qué es. Sin rama es solo un aviso
