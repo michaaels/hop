@@ -9,6 +9,7 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
 - The ones that wait for something else to be merged:
   - running: `mcp-run-scope` (2), `mcp-run-remote` (3), `mcp-run-checks` (4) and `mcp-execution-rows` (14);
   - building: `mcp-pipeline-settings` (8) and `mcp-compare-environments` (13);
+  - `mcp-xml-named-secrets` (15), a fix: a secret that has its name next to it;
   - the proposal for Live Sync (5): how a person in Hop GUI and an agent can work on the same project.
 - `mcp-all` has all of them together, to try them out.
 - `publicar-en-apache-hop.sh` posts the replies to reviews and publishes what is ready. It finds out by itself what that is, shows only that, and asks one question. `guion/genera.py` writes it from the texts, and `guion/prueba.py` tests it with a simulated GitHub.

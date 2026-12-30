@@ -1,33 +1,36 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. El 29 y el 30 de diciembre publicaste quince entregas en Apache Hop. Las demás esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. Hay diecisiete pull requests en Apache Hop. Cuatro ya están fusionados. Las demás entregas esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
 | Entrega | Rama | Estado |
 |---|---|---|
-| 1a. La orden de parar un workflow que arranca se pierde | `stop-starting-workflow` | Publicada: [#10300](https://github.com/apache/hop/pull/10300) |
-| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Publicada: [#10302](https://github.com/apache/hop/pull/10302) |
-| 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | Publicada: [#10304](https://github.com/apache/hop/pull/10304) |
-| 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | Publicada: [#10306](https://github.com/apache/hop/pull/10306) |
-| 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | Publicada: [#10308](https://github.com/apache/hop/pull/10308) |
-| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Publicada: [#10310](https://github.com/apache/hop/pull/10310) |
-| 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | Publicada: [#10312](https://github.com/apache/hop/pull/10312) |
-| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Publicada: [#10314](https://github.com/apache/hop/pull/10314) |
-| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Publicada: [#10316](https://github.com/apache/hop/pull/10316) |
+| 1a. La orden de parar un workflow que arranca se pierde | `stop-starting-workflow` | **Fusionada**: [#10300](https://github.com/apache/hop/pull/10300) |
+| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Corregida: [#10302](https://github.com/apache/hop/pull/10302) |
+| 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | Aprobada: [#10304](https://github.com/apache/hop/pull/10304) |
+| 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | **Fusionada**: [#10306](https://github.com/apache/hop/pull/10306) |
+| 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | **Fusionada**: [#10308](https://github.com/apache/hop/pull/10308) |
+| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Corregida: [#10310](https://github.com/apache/hop/pull/10310) |
+| 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | **Fusionada**: [#10312](https://github.com/apache/hop/pull/10312) |
+| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Corregida: [#10314](https://github.com/apache/hop/pull/10314) |
+| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Corregida: [#10316](https://github.com/apache/hop/pull/10316) |
 | 2. Ejecutar y parar flujos en local | `mcp-run-scope` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 | 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
 | 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
 | 5. Propuesta de Live Sync, sin código | | Cuando contesten a [#10277](https://github.com/apache/hop/issues/10277) |
-| 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Publicada: [#10318](https://github.com/apache/hop/pull/10318) |
-| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Publicada: [#10320](https://github.com/apache/hop/pull/10320) |
+| 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Corregida: [#10318](https://github.com/apache/hop/pull/10318) |
+| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Corregida: [#10320](https://github.com/apache/hop/pull/10320) |
 | 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
-| 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Publicada: [#10322](https://github.com/apache/hop/pull/10322) |
-| 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Publicada: [#10325](https://github.com/apache/hop/pull/10325) |
-| 11. Deshacer un cambio aplicado | `mcp-undo-proposal` | Publicada: [#10327](https://github.com/apache/hop/pull/10327) |
-| 12. Comparar dos flujos | `mcp-compare-files` | Publicada: [#10329](https://github.com/apache/hop/pull/10329) |
+| 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Corregida: [#10322](https://github.com/apache/hop/pull/10322) |
+| 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Sin revisar: [#10325](https://github.com/apache/hop/pull/10325) |
+| 11. Deshacer un cambio aplicado | `mcp-undo-proposal` | Aprobada: [#10327](https://github.com/apache/hop/pull/10327) |
+| 12. Comparar dos flujos | `mcp-compare-files` | Aprobada: [#10329](https://github.com/apache/hop/pull/10329) |
 | 13. Comparar dos entornos | `mcp-compare-environments` | Cuando fusionen la 9 |
 | 14. Ver filas de muestra de una ejecución | `mcp-execution-rows` | Cuando fusionen la 2 |
+| 15. Tapar la clave de un parámetro o una variable | `mcp-xml-named-secrets` | Cuando fusionen [#10276](https://github.com/apache/hop/pull/10276) |
+
+«Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están así [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276).
 
 La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
 
@@ -49,6 +52,7 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Las claves las pone una persona.** El agente crea la variable vacía y dice en qué archivo hay que rellenarla. Si intenta poner una clave, se rechaza.
 - **Solo instala plugins que ofrece tu Marketplace.** No puede dar una dirección ni otra versión.
 - **No borra nada** ni escribe encima de lo que ya existe.
+- **El proyecto manda sobre sus entornos.** Si los dos tienen la misma variable, Hop usa la del proyecto. La respuesta avisa de las que no van a servir.
 - **Si Hop está abierto, hay que reiniciarlo.** Guarda la lista de proyectos con la que arrancó, y se perdería el nuevo. La respuesta lo avisa.
 
 ## Opciones (6, 7 y 8)
@@ -64,6 +68,13 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Al comparar flujos no cuentan** la posición en el lienzo, las fechas ni el usuario.
 - **Al comparar entornos solo salen nombres de variables,** nunca valores. De las claves dice únicamente si faltan.
 - **Las filas de muestra son datos de verdad,** por eso van con el permiso de ejecutar. Solo las hay si la configuración de ejecución tiene un perfil de datos. Las columnas con nombre de clave salen tapadas.
+
+## Claves con el nombre al lado (15)
+
+- **Hop ya tapaba `<password>`,** pero no el valor de un parámetro llamado `DB_PASSWORD`, ni el de una variable, una constante o una cabecera.
+- **También tapa los argumentos ocultos de *Shell*** y las claves metidas en otro valor, como `--password=...`.
+- **Si el valor es solo una variable, se ve,** para saber cuál tiene la clave.
+- **Un campo llamado `key` no se tapa:** casi siempre es la clave de una tabla.
 
 ## Ejecutar flujos (2 y 3)
 
