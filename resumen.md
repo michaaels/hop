@@ -111,7 +111,7 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **La primera parte está programada (19).** Cuando el agente cambia un flujo que tienes abierto, el lienzo marca lo nuevo y lo cambiado hasta que haces clic en un hueco. Funciona en el Hop de escritorio y en Hop Web, sin conectar nada entre los dos.
 - **Falta la segunda:** conectar un agente a tu ventana de Hop, y ver y aplicar allí sus propuestas. La propuesta (5) pregunta cómo quieren ese diseño.
 - **Hay que encender una opción de Hop,** *Reload file if changed on filesystem*. Viene apagada.
-- **En Hop Web, 91 de 92 cambios se vieron solos en un segundo o menos.** Uno no apareció en cinco segundos, y no he podido repetirlo.
+- **En Hop Web, 98 de 99 cambios se vieron solos en un segundo, más o menos.** Uno no apareció en cinco segundos, y no he podido repetirlo.
 
 ## Cómo lo comprobé
 
