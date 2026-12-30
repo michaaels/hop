@@ -71,6 +71,7 @@ public final class McpAgentTools {
           McpFileTools.GET_METADATA_OBJECT,
           McpApplyTools.APPLY_PROPOSAL,
           McpApplyTools.REJECT_PROPOSAL,
+          McpApplyTools.UNDO_PROPOSAL,
           McpManageTools.LIST_PROJECTS,
           McpManageTools.CREATE_PROJECT,
           McpManageTools.CREATE_ENVIRONMENT,

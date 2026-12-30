@@ -156,7 +156,7 @@ The scopes of the token decide which tools the caller sees and may call, within 
 |Manage tools|`hop.manage`
 |===
 
-Over HTTP every caller has its own proposals: `get_proposal` and `list_proposals` only return the proposals the caller made, and `apply_proposal` and `reject_proposal` only take those, by the subject of its access token (`sub`, or `client_id` or `azp` when there is none).
+Over HTTP every caller has its own proposals: `get_proposal` and `list_proposals` only return the proposals the caller made, and `apply_proposal`, `reject_proposal` and `undo_proposal` only take those, by the subject of its access token (`sub`, or `client_id` or `azp` when there is none).
 In the same way, `stop_execution` only stops what the caller started.
 A token that names neither can't propose, apply or start anything.
 To apply its own proposals, a caller needs both `hop.propose` and `hop.apply`.
@@ -224,6 +224,7 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Propose tools|`lint_file`|Lints a pipeline, workflow or metadata file of the project, or the file as one of the caller's proposals would leave it, with the project's lint rules and Hop's static checks. Runs nothing the file holds and connects to nothing. Offered when the Lint plugin is installed. See xref:hop-tools/hop-lint.adoc#_agents[hop lint].
 |Apply tools|`apply_proposal`|Writes a proposal to the project by id. See <<_applying_a_proposal>>.
 |Apply tools|`reject_proposal`|Drops a proposal by id, without writing anything.
+|Apply tools|`undo_proposal`|Puts the file of an applied proposal back as it was before, by the id of the proposal. See <<_undoing_a_proposal>>.
 |Run tools|`start_execution`|Starts a pipeline or workflow of the project and returns the id of the execution. See <<_starting_and_stopping_executions>>.
 |Run tools|`stop_execution`|Stops an execution the caller started.
 |Run tools|`verify_file`|Verifies a pipeline or workflow of the project, as the _Verify_ button of Hop GUI does. See <<_verifying_a_file>>.
@@ -238,7 +239,7 @@ What the server offers depends on the scopes the MCP configuration allows.
 
 *Read tools* is on by default, *Propose tools*, *Apply tools*, *Run tools* and *Manage tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
-The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `get_execution_log`, `lint_file`, `list_projects` and `list_plugins` are read-only; `apply_proposal` is the only tool that writes to the files of the project, and the other manage tools are the only ones that change the Hop installation.
+The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `get_execution_log`, `lint_file`, `list_projects` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
 What `start_execution` starts can do anything Hop can.
 `verify_file` and `test_connection` run no pipeline or workflow, but reach the systems those use.
 
@@ -889,6 +890,17 @@ One proposal is applied at a time, and the file is checked right before it is wr
 
 An applied or rejected proposal is forgotten, and Hop logs its id, the caller over HTTP, and the file.
 
+=== Undoing a proposal
+
+`undo_proposal` puts the file back as it was before a proposal was applied, byte for byte, and removes a file that the proposal created.
+It works on a pipeline, a workflow and a metadata object, and Hop logs it as it logs an applied proposal.
+
+* What `apply_proposal` returns as `undoUntil` says until when a proposal can be undone: for an hour by default, as long as a new proposal is kept (*Proposal expiry*).
+The server keeps the file in memory, so it can't undo anything once it stops.
+* It refuses when the file changed since the proposal was applied, and leaves it alone.
+Of several proposals for one file, the last one is undone first.
+* There is no `undoUntil` when the server can't tell what to undo, such as for the proposal of another plugin that wrote its file somewhere else.
+
 === Projects, environments and plugins
 
 With *Manage tools* on, a client can set up the Hop installation for a person: a new project, its environments and their variables, and a plugin that a pipeline needs.
@@ -996,7 +1008,7 @@ What each scope gives:
 
 * *Read tools*: the names, descriptions and types the harvest stored, the schemas of the metadata types, this user manual, what `validate_file` finds in a file of the project, and when its pipelines and workflows ran, with their status, row counts and the kind of a failure. No settings of transforms or actions.
 * *Propose tools*: the settings of pipelines, workflows and metadata objects as well, such as SQL, URLs and the host and user of a database connection, in diffs, proposals and what `get_transform`, `get_action` and `get_metadata_object` return, and in the findings of `lint_file`, which can quote a setting, and what their executions logged, which can hold data. Nothing is written, and nothing a proposal holds is run.
-* *Apply tools*: `apply_proposal` writes a proposal to the project.
+* *Apply tools*: `apply_proposal` writes a proposal to the project, and `undo_proposal` puts back what was there before.
 * *Run tools*: whatever the pipelines and workflows of the project do, on this machine or a Hop server of the project, and with the variables of the project, passwords included: write data, run SQL, scripts and programs, and reach other systems.
 `verify_file` and `test_connection` tell what those systems answer, which can quote settings.
 With *Propose tools* and *Apply tools* on as well, the client can write what it runs.
@@ -1024,7 +1036,7 @@ Programs read the same result without the notice as structured content (`structu
 The marks help an agent that heeds them; they don't stop one that doesn't.
 What doesn't depend on the agent:
 
-* No file of the project is written without the *Apply tools*, which are off by default, and `apply_proposal` only writes a proposal that was made before.
+* No file of the project is written without the *Apply tools*, which are off by default, and `apply_proposal` only writes a proposal that was made before, `undo_proposal` only what one took the place of.
 The instructions ask the agent to apply one only once its user agreed, but Hop can't check that.
 Leave *Apply tools* off for an agent that works on a project others can edit: a person then makes each change they agree with, for example in Hop GUI.
 * Nothing is run without the *Run tools*, which are off by default, and only files that are in the project: a proposal can't be started before it is applied.

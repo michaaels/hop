@@ -343,7 +343,7 @@ def main():
         check(tools == ["propose_pipeline_change", "propose_workflow_change",
                          "propose_metadata_change", "propose_metadata_object", "get_proposal",
                          "list_proposals", "get_transform", "get_action", "get_metadata_object",
-                         "get_execution_log", "apply_proposal", "reject_proposal"],
+                         "get_execution_log", "apply_proposal", "reject_proposal", "undo_proposal"],
               "a token with hop.propose and hop.apply gets the propose and apply tools: %s" % tools)
         error, text = call_as(alice, "apply_proposal", {"id": proposal.get("id")})
         check(error and "scope 'hop.apply'" in text,
