@@ -1,6 +1,6 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache Hop: cuatro fusionados, once aprobados y cuatro por revisar. Nueve entregas más esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache Hop: cuatro fusionados, once aprobados y cuatro por revisar. Diez entregas más esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
@@ -30,6 +30,7 @@ Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache H
 | 13. Comparar dos entornos | `mcp-compare-environments` | Cuando fusionen la 9 |
 | 14. Ver filas de muestra de una ejecución | `mcp-execution-rows` | Cuando fusionen la 2 |
 | 15. Tapar la clave de un parámetro o una variable | `mcp-xml-named-secrets` | Cuando fusionen [#10276](https://github.com/apache/hop/pull/10276) |
+| 19. Live Sync: ver en el lienzo lo que cambia el agente | `gui-mark-changes` | Cuando fusionen [#10334](https://github.com/apache/hop/pull/10334) |
 | 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Sin revisar: [#10337](https://github.com/apache/hop/pull/10337) |
 | 17. Ver las tablas y columnas de una base de datos | `mcp-database-tables` | Cuando fusionen la 4 |
 | 18. Buscar un texto en los flujos y scripts | `mcp-search-files` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
@@ -103,11 +104,14 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **La búsqueda mira flujos, scripts y documentación.** Deja fuera las conexiones, la configuración y los datos, donde cualquier campo puede tener una clave.
 - **Las claves se tapan antes de buscar.** Así una búsqueda no puede adivinar una.
 
-## Live Sync (1j y 5)
+## Live Sync (1j, 19 y 5)
 
 - **Lo primero era un fallo de Hop, y ya está arreglado (1j).** Si un agente, o un `git pull`, cambiaba un archivo que tenías abierto, uno de los dos perdía sus cambios sin ningún aviso. Ahora pregunta al guardar.
-- **La propuesta (5) va en dos pasos:** ver y aplicar las propuestas del agente dentro de Hop, y verlas marcadas en el lienzo.
-- **Está sin programar a propósito.** Es lo más grande que queda, y ellos tienen que decir antes dónde corre y quién aplica los cambios.
+- **Lo pidió bamaer.** El 23 de diciembre escribió en [#9052](https://github.com/apache/hop/issues/9052#issuecomment-7985019894) que a Hop le falta Live Sync, y te invitó a traerlo: un aviso y un pull request por función, encima de `hop mcp serve`.
+- **La primera parte está programada (19).** Cuando el agente cambia un flujo que tienes abierto, el lienzo marca lo nuevo y lo cambiado hasta que haces clic en un hueco. Funciona en el Hop de escritorio y en Hop Web, sin conectar nada entre los dos.
+- **Falta la segunda:** conectar un agente a tu ventana de Hop, y ver y aplicar allí sus propuestas. La propuesta (5) pregunta cómo quieren ese diseño.
+- **Hay que encender una opción de Hop,** *Reload file if changed on filesystem*. Viene apagada.
+- **En Hop Web, 91 de 92 cambios se vieron solos en un segundo o menos.** Uno no apareció en cinco segundos, y no he podido repetirlo.
 
 ## Cómo lo comprobé
 

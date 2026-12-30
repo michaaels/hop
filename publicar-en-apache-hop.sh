@@ -110,6 +110,65 @@ you have to acknowledge this by using the following check-box.
 - [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
 - [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
 FIN_DEL_TEXTO
+cat > "$carpeta/issue19.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #10335 (a person and an agent in the same project) and #9052 (MCP harvesting and server support).
+
+With *Reload file if changed on filesystem* on, Hop GUI reads the file of a tab again when something else writes it, such as an agent that applies a proposal with `hop mcp serve`, or a `git pull`. The canvas then shows the new version, but not what is new about it. In a large pipeline you don't notice one changed transform, and you may not even see that anything happened.
+
+**What I'd like**
+
+After such a reload, the canvas marks the transforms, actions and hops that are new, and those that have other settings. The marks stay until you click on the empty canvas, so you see them when you come back to Hop GUI later.
+
+With that, a person can follow in Hop GUI what an agent does through `hop mcp serve`, on the desktop and in Hop Web, without anything new between the two.
+
+I have this working with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Hop Gui
+FIN_DEL_TEXTO
+cat > "$carpeta/pr19.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #10335 and #9052.
+
+When a tab reads its file again because something else changed it, the canvas marks what is new or has other settings. An agent that applies a proposal with `hop mcp serve` can be followed that way in Hop GUI, and so can a `git pull`.
+
+![A pipeline after an agent changed it: three hops and two transforms are new, one transform has other settings](https://raw.githubusercontent.com/michaaels/hop/mcp-drafts/textos/19.png)
+
+- `CanvasChanges` compares the pipeline or workflow before and after the reload: transforms or actions by name, with their settings and error handling, and hops. Where something is on the canvas doesn't count, and what was only renamed is changed, not new.
+- The painters draw the marks, so Hop Web has them as well. They look like the ones of the visual diff in the git perspective.
+- The marks of several reloads add up. A click on the empty canvas removes them.
+- The tooltip of a marked transform or action says that it was added or changed outside of the tab.
+
+**Worth a look in review**
+
+- What was deleted isn't shown: there is nothing left on the canvas to mark.
+- A changed password doesn't count, as AES2 never writes one twice the same.
+- It needs *Reload file if changed on filesystem*, which is still off by default. The guide for `hop mcp serve` says so now.
+
+**Tested**
+
+- `CanvasChangesTest`, a new test in `PipelineCanvasSvgRendererTest`, and one in `SaveChangedFileUiTest` with the real tabs of a pipeline and a workflow.
+- Hop GUI on Linux and Hop Web on Tomcat, with every plugin, while an MCP client changed an open pipeline through `hop mcp serve`. The picture is from Hop Web.
+- The unit tests of `hop-ui`, and the UI tests of the pipeline and workflow canvas in `hop-ui-rcp`. Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
 cat > "$carpeta/issue5.md" <<'FIN_DEL_TEXTO'
 ### What would you like to happen?
 
@@ -866,6 +925,7 @@ FIN_DEL_TEXTO
 # entrega|rama|en qué se apoya|título del aviso|título del pull request|qué es
 cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
 1j|gui-save-asks-first||[Bug]: Hop GUI: saving a tab silently undoes what something else wrote to its file|Hop GUI asks before a save undoes what something else wrote, fixes #ISSUE|Que Hop pregunte antes de pisar un archivo que cambió otro
+19|gui-mark-changes|gui-save-asks-first|[Feature Request]: Hop GUI: mark what something else changed in the file of a tab|Hop GUI marks what something else changed in the file of a tab, fixes #ISSUE|Live Sync: ver en el lienzo lo que cambia el agente
 5|||[Feature Request]: Hop GUI: a person and an agent in the same project||Propuesta de Live Sync, sin código
 2|mcp-run-scope|10274||hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277|Ejecutar y parar flujos en local
 3|mcp-run-remote|mcp-run-scope||hop mcp serve: the run scope on a Hop server, part of #10277|Ejecutar y parar flujos en un Hop Server

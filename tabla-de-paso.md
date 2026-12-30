@@ -41,7 +41,8 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | `hop_diagnose_execution` | `get_execution` dice qué paso falló y de qué tipo es el fallo; el detalle, en `get_execution_log` | [#10274](https://github.com/apache/hop/pull/10274) |
 | `hop_data_profile` | `get_execution_rows` | 14 |
 | **Trabajar a la vez que una persona** | | |
-| `hop_live_ui_status`, Live Sync en Hop y en Hop Web | Sin programar: primero hay que acordar cómo | Propuesta [#10335](https://github.com/apache/hop/issues/10335) |
+| Live Sync en Hop y en Hop Web: ver lo que cambia el agente | El lienzo marca lo nuevo y lo cambiado | 19 |
+| `hop_live_ui_status`, conectar un agente a tu ventana | Sin programar | Propuesta [#10335](https://github.com/apache/hop/issues/10335) |
 
 ## Lo que no pasa
 

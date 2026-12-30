@@ -26,6 +26,10 @@ ENTREGAS = [
      "[Bug]: Hop GUI: saving a tab silently undoes what something else wrote to its file",
      "Hop GUI asks before a save undoes what something else wrote, fixes #ISSUE",
      "Que Hop pregunte antes de pisar un archivo que cambió otro"),
+    ("19", "gui-mark-changes", "gui-save-asks-first",
+     "[Feature Request]: Hop GUI: mark what something else changed in the file of a tab",
+     "Hop GUI marks what something else changed in the file of a tab, fixes #ISSUE",
+     "Live Sync: ver en el lienzo lo que cambia el agente"),
     ("5", "", "",
      "[Feature Request]: Hop GUI: a person and an agent in the same project",
      "",
@@ -85,6 +89,7 @@ ENTREGAS = [
 COMPONENTES = {
     "1j": "Component: Hop Gui",
     "5": "Component: AI, Component: Hop Gui",
+    "19": "Component: Hop Gui",
 }
 
 AVISO = """### What would you like to happen?

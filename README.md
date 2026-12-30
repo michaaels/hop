@@ -10,6 +10,7 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
 - The ones that wait for something else to be merged:
   - running: `mcp-run-scope` (2), `mcp-run-remote` (3), `mcp-run-checks` (4), `mcp-execution-rows` (14) and `mcp-database-tables` (17);
   - building: `mcp-pipeline-settings` (8) and `mcp-compare-environments` (13);
+  - Live Sync: `gui-mark-changes` (19), which marks on the canvas what an agent changed;
   - `mcp-search-files` (18), and `mcp-xml-named-secrets` (15), a fix: a secret that has its name next to it.
 - `mcp-all` has all of them together, to try them out.
 - `next/<branch>` is an open pull request that clashes with #10274, already joined with it. With those, the open ones can be merged in any order. `guion/une_next.py` brings them up to date with the real `main`.
