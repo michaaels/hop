@@ -1,28 +1,28 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Nada de esto se ha publicado en Apache Hop: eso lo decides tú con el guion `publicar-lo-que-elijas-en-apache-hop.sh`, que pregunta por cada entrega.
+Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entregas en Apache Hop. Las demás esperan a que fusionen algo antes. Cuando toque, el guion `publicar-en-apache-hop.sh` enseña solo lo que ya se puede publicar y hace una sola pregunta.
 
-## Qué publicar y cuándo
+## Qué está publicado y qué espera
 
-| Entrega | Rama | Mi consejo |
+| Entrega | Rama | Estado |
 |---|---|---|
-| 1a. La orden de parar un workflow que arranca se pierde | `stop-starting-workflow` | Ya |
-| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Ya |
-| 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | Ya |
-| 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | Ya |
-| 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | Ya |
-| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Ya |
-| 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | Ya |
-| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Ya |
-| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Ya: se pierden datos |
+| 1a. La orden de parar un workflow que arranca se pierde | `stop-starting-workflow` | Publicada: [#10300](https://github.com/apache/hop/pull/10300) |
+| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Publicada: [#10302](https://github.com/apache/hop/pull/10302) |
+| 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | Publicada: [#10304](https://github.com/apache/hop/pull/10304) |
+| 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | Publicada: [#10306](https://github.com/apache/hop/pull/10306) |
+| 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | Publicada: [#10308](https://github.com/apache/hop/pull/10308) |
+| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Publicada: [#10310](https://github.com/apache/hop/pull/10310) |
+| 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | Publicada: [#10312](https://github.com/apache/hop/pull/10312) |
+| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Publicada: [#10314](https://github.com/apache/hop/pull/10314) |
+| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Publicada: [#10316](https://github.com/apache/hop/pull/10316) |
 | 2. Ejecutar y parar flujos en local | `mcp-run-scope` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 | 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
 | 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
 | 5. Propuesta de Live Sync, sin código | | Cuando contesten a [#10277](https://github.com/apache/hop/issues/10277) |
-| 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Ya |
-| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Ya |
+| 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Publicada: [#10318](https://github.com/apache/hop/pull/10318) |
+| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Publicada: [#10320](https://github.com/apache/hop/pull/10320) |
 | 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
-| 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Ya, si lo quieres en la 2.21 |
+| 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Publicada: [#10322](https://github.com/apache/hop/pull/10322) |
 
 La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
 
@@ -82,7 +82,7 @@ Queda uno sin preparar: el de los archivos abiertos, que explica la propuesta de
 - **Un Hop Server que se corta, se cae, se reinicia u olvida la ejecución:** ocho situaciones con `hop run` de verdad. Antes, tres esperaban para siempre con un pipeline y una con un workflow.
 - **Todo junto en `mcp-all`:** 3.418 pruebas del motor, de los proyectos, del Marketplace y del MCP. Solo falló una de las inestables que explico abajo. También 266 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
-- **El guion:** 29 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- **El guion:** 16 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
 - **Una prueba de Hop falla en mi máquina,** `HopSvgGraphics2DTest`, porque le falta un tipo de letra. También falla sin mis cambios.
 - **Cuatro pruebas de Hop fallan de vez en cuando,** también sin mis cambios: `finishedListenerFailureStillCompletesAndRestoresContext`, `failingPipelineCompletedExtensionPointIsCountedBeforeWaitersAreReleased`, `aDriverPreparesEveryConnectedTransformOnce` y `workflowSignalledBeforeItStartsIsStopped`. Si alguna sale en rojo en un pull request, basta con repetirla. La última la arregla la 1a.
