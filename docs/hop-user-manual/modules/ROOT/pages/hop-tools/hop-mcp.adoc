@@ -465,6 +465,7 @@ Hop keeps such rows when the pipeline run configuration names an xref:metadata-t
 They are kept with the execution, in the execution information location, so the rows of an earlier execution can be read as well, also of one that ran on a Hop server.
 
 With only the `id` of the execution, it lists the transforms and how many rows their samples hold.
+Of a transform with a data profile, it also names the fields that were `profiled`: Hop kept their lowest and highest value, the number of nulls and the lengths.
 With a `transform`, it returns the rows, for example:
 
 [source,json]
@@ -477,6 +478,7 @@ With a `transform`, it returns the rows, for example:
   "samples": [
     {
       "description": "First rows of Read orders.0",
+      "copy": "0",
       "total": 100,
       "fields": [{"name": "id", "type": "Integer"}, {"name": "country", "type": "String"}],
       "rows": [[1, "BE"], [2, null]]
@@ -486,7 +488,10 @@ With a `transform`, it returns the rows, for example:
 ----
 
 A sample gives 20 rows by default, and up to 200 with `limit`; `total` says how many it holds.
-Texts are cut after 1,000 characters, and all rows of a call after 100,000.
+The last rows of a transform come newest first.
+`fields` takes the names of the fields to return, such as those that matter in a wide table.
+Texts are cut after 1,000 characters, and a call after 100,000: a `note` says so.
+A value that isn't of the type of its field, which lazy conversion can leave in it, comes as the text that was read.
 A value in a field whose name matches one of the *Redact patterns*, or is that of a secret such as `api_key`, comes back as `[redacted]`, and credentials in a text are replaced, see <<_redaction>>.
 Any other value is served: these are the data of your pipelines.
 

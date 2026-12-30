@@ -17,13 +17,18 @@
 
 package org.apache.hop.mcp.serve;
 
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.row.IRowMeta;
 import org.apache.hop.core.row.IValueMeta;
@@ -37,10 +42,10 @@ import org.apache.hop.execution.IExecutionInfoLocation;
 
 /**
  * The rows that the execution data profile of a run configuration kept of what each transform of a
- * pipeline wrote, such as the first ones.
+ * pipeline wrote, such as the first ones, or those with the lowest value of a field.
  */
 final class McpSampleRows {
-  /** The most characters of rows that are given of one transform. */
+  /** The most characters that are given of one transform. */
   static final int MAX_CHARACTERS = 100_000;
 
   /** The most characters of one value: the rest of a longer one is cut off. */
@@ -52,7 +57,12 @@ final class McpSampleRows {
    * @param about which transform wrote them, and which of its rows they are
    * @param rows the rows, with their fields
    */
-  private record Sample(ExecutionDataSetMeta about, RowBuffer rows) {}
+  private record Sample(ExecutionDataSetMeta about, RowBuffer rows) {
+    List<IValueMeta> fields() {
+      IRowMeta fields = rows.getRowMeta();
+      return fields == null ? List.of() : fields.getValueMetaList();
+    }
+  }
 
   /** The samples of each transform, by its name. */
   private final Map<String, List<Sample>> samples;
@@ -110,14 +120,36 @@ final class McpSampleRows {
     return List.copyOf(samples.keySet());
   }
 
+  /** The fields there are in the samples of a transform, one of {@link #transforms()}. */
+  List<String> fields(String transform) {
+    return samples.get(transform).stream()
+        .flatMap(sample -> sample.fields().stream())
+        .map(IValueMeta::getName)
+        .distinct()
+        .toList();
+  }
+
   /** What there is of each transform, without the rows. */
   List<Map<String, Object>> overview() {
     List<Map<String, Object>> transforms = new ArrayList<>();
     samples.forEach(
         (name, ofTransform) -> {
+          // A data profile has up to twelve samples of each field: only the field is named here
+          List<Map<String, Object>> ofRows = new ArrayList<>();
+          Set<String> profiled = new LinkedHashSet<>();
+          for (Sample sample : ofTransform) {
+            if (sample.about().getFieldName() == null) {
+              ofRows.add(about(sample));
+            } else {
+              profiled.add(sample.about().getFieldName());
+            }
+          }
           Map<String, Object> transform = new LinkedHashMap<>();
           transform.put("name", name);
-          transform.put("samples", ofTransform.stream().map(McpSampleRows::about).toList());
+          transform.put("samples", ofRows);
+          if (!profiled.isEmpty()) {
+            transform.put("profiled", profiled);
+          }
           transforms.add(transform);
         });
     return transforms;
@@ -126,6 +158,7 @@ final class McpSampleRows {
   private static Map<String, Object> about(Sample sample) {
     Map<String, Object> about = new LinkedHashMap<>();
     about.put("description", sample.about().getDescription());
+    about.put("copy", sample.about().getCopyNr());
     about.put("total", sample.rows().size());
     return about;
   }
@@ -134,71 +167,113 @@ final class McpSampleRows {
    * The samples of a transform with their rows, as far as they fit.
    *
    * @param transform its name, one of {@link #transforms()}
+   * @param fields the fields to give, some of {@link #fields}; all when empty
    * @param limit the most rows of each sample
    * @param redactor what tells the fields that hold a secret
    * @param redactText takes the secrets out of a text
    */
-  List<Map<String, Object>> rows(
-      String transform, int limit, McpRedactor redactor, UnaryOperator<String> redactText)
-      throws HopException {
+  Map<String, Object> rows(
+      String transform,
+      Set<String> fields,
+      int limit,
+      McpRedactor redactor,
+      UnaryOperator<String> redactText) {
     List<Map<String, Object>> served = new ArrayList<>();
-    int characters = 0;
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("samples", served);
+    int left = MAX_CHARACTERS;
     for (Sample sample : samples.get(transform)) {
-      Map<String, Object> result = about(sample);
-      IRowMeta fields = sample.rows().getRowMeta();
-      List<Map<String, Object>> names = new ArrayList<>();
-      List<List<Object>> rows = new ArrayList<>();
-      if (fields != null) {
-        for (IValueMeta field : fields.getValueMetaList()) {
-          Map<String, Object> named = new LinkedHashMap<>();
-          named.put("name", field.getName());
-          named.put("type", field.getTypeDesc());
-          names.add(named);
-        }
-        List<Object[]> buffer = List.copyOf(sample.rows().getBuffer());
-        for (Object[] row : buffer.subList(0, Math.min(limit, buffer.size()))) {
-          List<Object> values = new ArrayList<>();
-          for (int i = 0; i < fields.size(); i++) {
-            Object value = value(fields.getValueMeta(i), row[i], redactor, redactText);
-            characters += String.valueOf(value).length();
-            values.add(value);
-          }
-          if (characters > MAX_CHARACTERS) {
-            break;
-          }
-          rows.add(values);
-        }
+      String profiled = sample.about().getFieldName();
+      if (profiled != null && !fields.isEmpty() && !fields.contains(profiled)) {
+        continue;
       }
-      result.put("fields", names);
-      result.put("rows", rows);
-      served.add(result);
+      List<IValueMeta> of = sample.fields();
+      int[] columns = columns(of, fields);
+      Map<String, Object> given = about(sample);
+      List<Map<String, Object>> names = new ArrayList<>();
+      for (int column : columns) {
+        Map<String, Object> field = new LinkedHashMap<>();
+        field.put("name", of.get(column).getName());
+        field.put("type", of.get(column).getTypeDesc());
+        names.add(field);
+      }
+      given.put("fields", names);
+      left -= given.toString().length();
+      List<List<Object>> rows = new ArrayList<>();
+      List<Object[]> buffer = List.copyOf(sample.rows().getBuffer());
+      for (Object[] row : buffer.subList(0, Math.min(limit, buffer.size()))) {
+        List<Object> values = new ArrayList<>();
+        for (int column : columns) {
+          Object value = value(of.get(column), row[column], redactor, redactText);
+          left -= String.valueOf(value).length();
+          values.add(value);
+        }
+        if (left < 0) {
+          break;
+        }
+        rows.add(values);
+      }
+      if (left >= 0 || !rows.isEmpty()) {
+        given.put("rows", rows);
+        served.add(given);
+      }
+      if (left < 0) {
+        result.put(
+            "note",
+            "Cut off after "
+                + MAX_CHARACTERS
+                + " characters: give 'fields' to get only those you need, or a lower 'limit'");
+        break;
+      }
     }
-    return served;
+    return result;
+  }
+
+  private static int[] columns(List<IValueMeta> of, Set<String> fields) {
+    return IntStream.range(0, of.size())
+        .filter(i -> fields.isEmpty() || fields.contains(of.get(i).getName()))
+        .toArray();
   }
 
   /** A value as JSON has it: a number, true or false, null, or a text. */
   private static Object value(
-      IValueMeta field, Object value, McpRedactor redactor, UnaryOperator<String> redactText)
-      throws HopException {
-    if (field.isNull(value)) {
-      return null;
-    }
-    if (holdsSecret(field.getName(), redactor)) {
-      return McpRedactor.REDACTED;
-    }
-    return switch (field.getType()) {
-      case IValueMeta.TYPE_INTEGER -> field.getInteger(value);
-      case IValueMeta.TYPE_NUMBER -> field.getNumber(value);
-      case IValueMeta.TYPE_BIGNUMBER -> field.getBigNumber(value);
-      case IValueMeta.TYPE_BOOLEAN -> field.getBoolean(value);
-      case IValueMeta.TYPE_BINARY -> "[" + field.getBinary(value).length + " bytes]";
-      default -> {
-        String text = redactText.apply(field.getString(value));
-        yield text.length() > MAX_VALUE_CHARACTERS
-            ? text.substring(0, MAX_VALUE_CHARACTERS) + " [cut off]"
-            : text;
+      IValueMeta field, Object value, McpRedactor redactor, UnaryOperator<String> redactText) {
+    boolean secret = holdsSecret(field.getName(), redactor);
+    try {
+      if (field.isNull(value)) {
+        return null;
       }
-    };
+      if (secret) {
+        return McpRedactor.REDACTED;
+      }
+      return switch (field.getType()) {
+        case IValueMeta.TYPE_INTEGER -> field.getInteger(value);
+        case IValueMeta.TYPE_NUMBER -> field.getNumber(value);
+        case IValueMeta.TYPE_BIGNUMBER -> field.getBigNumber(value);
+        case IValueMeta.TYPE_BOOLEAN -> field.getBoolean(value);
+        case IValueMeta.TYPE_BINARY -> "[" + field.getBinary(value).length + " bytes]";
+        default -> text(field.getString(value), redactText);
+      };
+    } catch (Exception e) {
+      if (secret) {
+        return McpRedactor.REDACTED;
+      }
+      // Lazy conversion keeps the text that was in a file, which can be no number or date at all
+      if (field.isStorageBinaryString() && value instanceof byte[] bytes) {
+        String encoding = field.getStringEncoding();
+        Charset charset =
+            StringUtils.isEmpty(encoding) ? Charset.defaultCharset() : Charset.forName(encoding);
+        return text(new String(bytes, charset), redactText);
+      }
+      return "[can't be read]";
+    }
+  }
+
+  private static String text(String value, UnaryOperator<String> redactText) {
+    String text = redactText.apply(value);
+    return text.length() > MAX_VALUE_CHARACTERS
+        ? text.substring(0, MAX_VALUE_CHARACTERS) + " [cut off]"
+        : text;
   }
 
   /** Whether the name of a field says that it holds a secret. A key in data is hardly ever one. */

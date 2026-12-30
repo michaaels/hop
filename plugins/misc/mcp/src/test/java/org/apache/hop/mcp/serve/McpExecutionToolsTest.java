@@ -29,6 +29,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -63,8 +64,12 @@ import org.apache.hop.core.failure.FailureRun;
 import org.apache.hop.core.logging.LogLevel;
 import org.apache.hop.core.plugins.TransformPluginType;
 import org.apache.hop.core.row.IRowMeta;
+import org.apache.hop.core.row.IValueMeta;
 import org.apache.hop.core.row.RowBuffer;
+import org.apache.hop.core.row.RowMeta;
 import org.apache.hop.core.row.RowMetaBuilder;
+import org.apache.hop.core.row.value.ValueMetaInteger;
+import org.apache.hop.core.row.value.ValueMetaString;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.core.variables.Variables;
 import org.apache.hop.execution.Execution;
@@ -1190,18 +1195,26 @@ class McpExecutionToolsTest {
   /** What a sampler keeps of a transform. */
   private static ExecutionDataBuilder sample(
       Execution pipeline, String owner, String transform, RowBuffer rows) {
-    String key = "FirstOutput/" + transform + ".0";
-    return ExecutionDataBuilder.of()
-        .withExecutionType(ExecutionType.Transform)
-        .withParentId(pipeline.getId())
-        .withOwnerId(owner)
-        .withFinished(true)
-        .addDataSets(Map.of(key, rows))
+    ExecutionDataBuilder data =
+        ExecutionDataBuilder.of()
+            .withExecutionType(ExecutionType.Transform)
+            .withParentId(pipeline.getId())
+            .withOwnerId(owner)
+            .withFinished(true);
+    return addSample(data, transform, null, "First rows of " + transform + ".0", rows);
+  }
+
+  private static ExecutionDataBuilder addSample(
+      ExecutionDataBuilder data,
+      String transform,
+      String field,
+      String description,
+      RowBuffer rows) {
+    String key = transform + "/" + description;
+    return data.addDataSet(key, rows)
         .addSetMeta(
-            Map.of(
-                key,
-                new ExecutionDataSetMeta(
-                    key, "channel", transform, "0", "First rows of " + transform + ".0")));
+            key,
+            new ExecutionDataSetMeta(key, "channel", transform, "0", field, null, description));
   }
 
   private static RowBuffer rows(IRowMeta fields, Object[]... rows) {
@@ -1235,33 +1248,25 @@ class McpExecutionToolsTest {
         location -> {
           record(location, pipeline, finished(pipeline));
           location.registerData(
-              sample(pipeline, ExecutionDataBuilder.ALL_TRANSFORMS, "Read orders", read)
-                  .addDataSet("none", rows(fields))
-                  .addSetMeta(
-                      "none",
-                      new ExecutionDataSetMeta("none", "c", "Write", "0", "First rows of Write.0"))
+              addSample(
+                      sample(pipeline, ExecutionDataBuilder.ALL_TRANSFORMS, "Read orders", read),
+                      "Write",
+                      null,
+                      "First rows of Write.0",
+                      rows(fields))
                   .build());
         });
     String id = pipeline.getId();
 
-    JsonNode overview = json(tools().getExecutionRows(Map.of("id", id)));
     assertEquals(
-        json(
-            Map.of(
-                "transforms",
-                List.of(
-                    Map.of(
-                        "name",
-                        "Read orders",
-                        "samples",
-                        List.of(Map.of("description", "First rows of Read orders.0", "total", 2))),
-                    Map.of(
-                        "name",
-                        "Write",
-                        "samples",
-                        List.of(Map.of("description", "First rows of Write.0", "total", 0)))))),
-        json(Map.of("transforms", overview.path("transforms"))));
-    assertFalse(overview.toString().contains("Ann"), overview.toString());
+        JSON.readTree(
+            """
+            [{"name": "Read orders",
+              "samples": [{"description": "First rows of Read orders.0", "copy": "0", "total": 2}]},
+             {"name": "Write",
+              "samples": [{"description": "First rows of Write.0", "copy": "0", "total": 0}]}]
+            """),
+        json(tools().getExecutionRows(Map.of("id", id))).path("transforms"));
 
     JsonNode result =
         json(tools().getExecutionRows(Map.of("id", id, "transform", " read ORDERS ")));
@@ -1283,12 +1288,103 @@ class McpExecutionToolsTest {
     assertFalse(result.toString().contains(SECRET), result.toString());
 
     result =
-        json(tools().getExecutionRows(Map.of("id", id, "transform", "Read orders", "limit", 1)));
-    assertEquals(1, result.at("/samples/0/rows").size());
+        json(
+            tools()
+                .getExecutionRows(
+                    Map.of(
+                        "id",
+                        id,
+                        "transform",
+                        "Read orders",
+                        "limit",
+                        1,
+                        "fields",
+                        List.of("NAME", "id"))));
+    assertEquals(JSON.readTree("[[1, \"Ann\"]]"), result.at("/samples/0/rows"));
+    assertEquals(List.of("id", "name"), texts(result.at("/samples/0/fields"), "name"));
     assertEquals(2, result.at("/samples/0/total").asInt());
     assertEquals(
         "There are no rows of a transform 'Sort' in this execution, but of: Read orders, Write",
         refused(() -> tools().getExecutionRows(Map.of("id", id, "transform", "Sort"))));
+    assertEquals(
+        "The rows have no field 'city', but: id, name, amount, paid, password, key, text",
+        refused(
+            () ->
+                tools()
+                    .getExecutionRows(
+                        Map.of("id", id, "transform", "Write", "fields", List.of("city")))));
+  }
+
+  /** A data profile has samples of each field: one value, and the rows with it. */
+  @Test
+  void aProfileOfTheFieldsIsReturned() throws Exception {
+    IRowMeta fields = new RowMetaBuilder().addInteger("id").addNumber("amount").build();
+    IRowMeta amount = new RowMetaBuilder().addNumber("amount").build();
+    IRowMeta nulls = new RowMetaBuilder().addInteger("id").build();
+    Execution pipeline = pipeline("orders", 0);
+    record(
+        "local",
+        Location.CACHING.in(tempDir.resolve("executions")),
+        location -> {
+          record(location, pipeline, finished(pipeline));
+          ExecutionDataBuilder data =
+              sample(pipeline, ExecutionDataBuilder.ALL_TRANSFORMS, "Read", rows(fields));
+          addSample(data, "Read", "amount", "Minimum : amount", rows(amount, new Object[] {-5.5}));
+          addSample(data, "Read", "amount", "Rows : amount", rows(fields, new Object[] {3L, -5.5}));
+          addSample(data, "Read", "id", "Nulls : id", rows(nulls, new Object[] {0L}));
+          location.registerData(data.build());
+        });
+
+    JsonNode read =
+        json(tools().getExecutionRows(Map.of("id", pipeline.getId()))).at("/transforms/0");
+    assertEquals(List.of("First rows of Read.0"), texts(read.path("samples"), "description"));
+    assertEquals(JSON.readTree("[\"amount\", \"id\"]"), read.path("profiled"));
+
+    JsonNode samples =
+        json(tools()
+                .getExecutionRows(
+                    Map.of(
+                        "id", pipeline.getId(), "transform", "Read", "fields", List.of("amount"))))
+            .path("samples");
+    assertEquals(
+        List.of("First rows of Read.0", "Minimum : amount", "Rows : amount"),
+        texts(samples, "description"));
+    assertEquals(JSON.readTree("[[-5.5]]"), samples.at("/1/rows"));
+    assertEquals(JSON.readTree("[[-5.5]]"), samples.at("/2/rows"));
+  }
+
+  /** What a file held is only converted when something needs the value. */
+  @Test
+  void aValueOfAnotherTypeIsReturnedAsItsText() throws Exception {
+    IRowMeta fields = new RowMeta();
+    for (String name : List.of("amount", "password")) {
+      IValueMeta field = new ValueMetaInteger(name);
+      field.setStorageType(IValueMeta.STORAGE_TYPE_BINARY_STRING);
+      field.setStorageMetadata(new ValueMetaString(name));
+      fields.addValueMeta(field);
+    }
+    byte[] number = "42".getBytes(StandardCharsets.UTF_8);
+    byte[] text = ("n/a password=" + SECRET).getBytes(StandardCharsets.UTF_8);
+    Execution pipeline = pipeline("orders", 0);
+    record(
+        "local",
+        Location.CACHING.in(tempDir.resolve("executions")),
+        location -> {
+          record(location, pipeline, finished(pipeline));
+          location.registerData(
+              sample(
+                      pipeline,
+                      ExecutionDataBuilder.ALL_TRANSFORMS,
+                      "Read",
+                      rows(fields, new Object[] {number, number}, new Object[] {text, text}))
+                  .build());
+        });
+
+    JsonNode rows =
+        json(tools().getExecutionRows(Map.of("id", pipeline.getId(), "transform", "Read")))
+            .at("/samples/0/rows");
+    assertEquals(
+        JSON.readTree("[[42, \"[redacted]\"], [\"n/a password=********\", \"[redacted]\"]]"), rows);
   }
 
   @Test
@@ -1326,15 +1422,42 @@ class McpExecutionToolsTest {
                   .build());
         });
 
-    JsonNode sample =
-        json(tools()
+    JsonNode result =
+        json(
+            tools()
                 .getExecutionRows(
-                    Map.of("id", pipeline.getId(), "transform", "Read", "limit", 5000)))
-            .at("/samples/0");
-    assertEquals(many.length, sample.path("total").asInt());
+                    Map.of("id", pipeline.getId(), "transform", "Read", "limit", 5000)));
+    assertEquals(many.length, result.at("/samples/0/total").asInt());
     assertEquals(
-        McpSampleRows.MAX_CHARACTERS / McpSampleRows.MAX_VALUE_CHARACTERS,
-        sample.path("rows").size());
+        McpSampleRows.MAX_CHARACTERS / McpSampleRows.MAX_VALUE_CHARACTERS - 1,
+        result.at("/samples/0/rows").size());
+    assertTrue(result.path("note").asText().contains("Cut off after 100000"), result.toString());
+  }
+
+  /** The names of the fields of a wide table take room, too. */
+  @Test
+  void theSamplesAreCutToWhatFits() throws Exception {
+    RowMetaBuilder wide = new RowMetaBuilder();
+    IntStream.range(0, 1000).forEach(i -> wide.addInteger("a_field_with_quite_a_long_name_" + i));
+    Execution pipeline = pipeline("orders", 0);
+    record(
+        "local",
+        Location.FILES.in(tempDir.resolve("executions")),
+        location -> {
+          record(location, pipeline, finished(pipeline));
+          ExecutionDataBuilder data =
+              sample(pipeline, ExecutionDataBuilder.ALL_TRANSFORMS, "Read", rows(wide.build()));
+          for (int i = 0; i < 20; i++) {
+            addSample(data, "Read", "a" + i, "Nulls : a" + i, rows(wide.build()));
+          }
+          location.registerData(data.build());
+        });
+
+    Map<String, Object> read = Map.of("id", pipeline.getId(), "transform", "Read");
+    JsonNode result = json(tools().getExecutionRows(read));
+    assertEquals(1, result.path("samples").size());
+    assertTrue(result.path("note").asText().contains("give 'fields'"), result.toString());
+    assertTrue(result.toString().length() < 1.5 * McpSampleRows.MAX_CHARACTERS);
   }
 
   @Test
