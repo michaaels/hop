@@ -300,6 +300,7 @@ def propose(client, tools):
 
     change_metadata(client)
     component_schemas(client)
+    documentation(client)
 
 
 def change_metadata(client):
