@@ -590,6 +590,32 @@
       "openWorldHint" : false
     }
   }, {
+    "name" : "compare_files",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "path" : {
+          "type" : "string",
+          "description" : "The one file, relative to the project home, such as load/orders.hpl"
+        },
+        "otherPath" : {
+          "type" : "string",
+          "description" : "The other file, of the same type"
+        },
+        "name" : {
+          "type" : "string",
+          "description" : "The name of a transform or action that both have; leave it out to compare all of the files"
+        }
+      },
+      "required" : [ "path", "otherPath" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : true,
+      "destructiveHint" : false,
+      "idempotentHint" : true,
+      "openWorldHint" : false
+    }
+  }, {
     "name" : "get_execution_log",
     "inputSchema" : {
       "type" : "object",
@@ -659,6 +685,24 @@
       "idempotentHint" : false,
       "openWorldHint" : false
     }
+  }, {
+    "name" : "undo_proposal",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "id" : {
+          "type" : "string",
+          "description" : "The id of the proposal"
+        }
+      },
+      "required" : [ "id" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : false,
+      "destructiveHint" : true,
+      "idempotentHint" : false,
+      "openWorldHint" : false
+    }
   } ],
   "hop.run" : [ {
     "name" : "start_execution",
@@ -704,6 +748,38 @@
     "annotations" : {
       "readOnlyHint" : false,
       "destructiveHint" : true,
+      "idempotentHint" : true,
+      "openWorldHint" : false
+    }
+  }, {
+    "name" : "get_execution_rows",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "id" : {
+          "type" : "string",
+          "description" : "The id of the execution"
+        },
+        "location" : {
+          "type" : "string",
+          "description" : "The name of the execution information location; only needed when the project has more than one"
+        },
+        "transform" : {
+          "type" : "string",
+          "description" : "The name of the transform whose rows to return"
+        },
+        "limit" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 200,
+          "description" : "The most rows of each sample to return, 20 by default"
+        }
+      },
+      "required" : [ "id" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : true,
+      "destructiveHint" : false,
       "idempotentHint" : true,
       "openWorldHint" : false
     }

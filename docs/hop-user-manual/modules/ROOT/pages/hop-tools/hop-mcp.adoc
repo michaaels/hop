@@ -230,6 +230,7 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Run tools|`stop_execution`|Stops an execution the caller started.
 |Run tools|`verify_file`|Verifies a pipeline or workflow of the project, as the _Verify_ button of Hop GUI does. See <<_verifying_a_file>>.
 |Run tools|`test_connection`|Tests a database connection, Hop server or execution information location of the project. See <<_testing_a_connection>>.
+|Run tools|`get_execution_rows`|Returns sample rows of what the transforms of a pipeline wrote. See <<_sample_rows_of_an_execution>>.
 |Manage tools|`list_projects`|Lists the projects of the Hop installation, with their home folder, their parent project, the names of their variables and their environments, and the folder new projects go in. See <<_projects_environments_and_plugins>>.
 |Manage tools|`create_project`|Creates a project in the standard projects folder, with its variables.
 |Manage tools|`create_environment`|Creates an environment of a project, with its variables in a file next to the project folder.
@@ -241,7 +242,7 @@ What the server offers depends on the scopes the MCP configuration allows.
 
 *Read tools* is on by default, *Propose tools*, *Apply tools*, *Run tools* and *Manage tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
-The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `get_execution_log`, `lint_file`, `list_projects`, `compare_environments` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
+The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `get_execution_log`, `get_execution_rows`, `lint_file`, `list_projects`, `compare_environments` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
 What `start_execution` starts can do anything Hop can.
 `verify_file` and `test_connection` run no pipeline or workflow, but reach the systems those use.
 
@@ -528,6 +529,38 @@ With a _Remote location_, `get_execution` can't tell how the execution goes mean
 What runs there can still go on.
 When `hop mcp serve` ends, it stops what still runs on the server too.
 When it is killed, that goes on there.
+
+=== Sample rows of an execution
+
+`get_execution_rows` shows the data itself: rows that a transform wrote, to see where it goes wrong.
+Hop keeps such rows when the pipeline run configuration names an xref:metadata-types/execution-data-profile.adoc[execution data profile], for example one that samples the first and the last rows of each transform.
+They are kept with the execution, in the execution information location, so the rows of an earlier execution can be read as well, also of one that ran on a Hop server.
+
+With only the `id` of the execution, it lists the transforms and how many rows their samples hold.
+With a `transform`, it returns the rows, for example:
+
+[source,json]
+----
+{
+  "location": "local-audit",
+  "id": "25919e44-c83d-49d6-8da8-eed20fca941e",
+  "name": "load-orders",
+  "transform": "Read orders",
+  "samples": [
+    {
+      "description": "First rows of Read orders.0",
+      "total": 100,
+      "fields": [{"name": "id", "type": "Integer"}, {"name": "country", "type": "String"}],
+      "rows": [[1, "BE"], [2, null]]
+    }
+  ]
+}
+----
+
+A sample gives 20 rows by default, and up to 200 with `limit`; `total` says how many it holds.
+Texts are cut after 1,000 characters, and all rows of a call after 100,000.
+A value in a field whose name matches one of the *Redact patterns*, or is that of a secret such as `api_key`, comes back as `[redacted]`, and credentials in a text are replaced, see <<_redaction>>.
+Any other value is served: these are the data of your pipelines.
 
 === Verifying a file
 
@@ -1070,6 +1103,7 @@ What each scope gives:
 `verify_file` and `test_connection` tell what those systems answer, which can quote settings.
 With *Propose tools* and *Apply tools* on as well, the client can write what it runs.
 That gives it the same access as someone who works in Hop GUI on this machine, also to secrets that no tool shows.
+The rows that Hop kept of an execution are shown as well, also of one that someone else ran.
 * *Manage tools*: the names, folders and environments of every project of the installation, the names of their variables, and changes to the installation. A plugin is code that Hop runs from then on. The client can only choose among the plugins that the marketplace offers: with these tools on, only add repositories you trust.
 
 The files of the project are named by a path relative to the project home.

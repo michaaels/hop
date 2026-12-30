@@ -61,6 +61,18 @@ limitations under the License.
       <schema_name/>
     </partitioning>
     <fields>
+      <field>
+        <name>country</name>
+        <type>String</type>
+        <nullif>BE</nullif>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>api_token</name>
+        <type>String</type>
+        <nullif>only a sample</nullif>
+        <set_empty_string>N</set_empty_string>
+      </field>
     </fields>
     <interval_in_ms>5000</interval_in_ms>
     <last_time_field>FiveSecondsAgo</last_time_field>

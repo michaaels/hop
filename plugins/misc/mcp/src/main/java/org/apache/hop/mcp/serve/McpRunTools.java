@@ -73,7 +73,8 @@ import org.apache.hop.www.RemoteHopServer;
  *
  * <p>A flow does whatever Hop can: it writes data, and runs SQL, scripts and programs. How it went
  * is read from the execution information location its run configuration names, with the tools of
- * {@link McpExecutionTools}, so nothing is started without one.
+ * {@link McpExecutionTools}, so nothing is started without one. One of those is in this scope, too:
+ * get_execution_rows, as it gives data.
  *
  * <p>The scope also has the tools of {@link McpCheckTools}, which run nothing but reach the same
  * systems.
@@ -276,7 +277,9 @@ public final class McpRunTools implements AutoCloseable {
             McpTools.STOPS_RUN,
             null,
             redactor,
-            this::stopExecution));
+            this::stopExecution),
+        new McpExecutionTools(projectHome, excludedFiles, variables, metadataProvider, redactor)
+            .rowsSpecification(jsonMapper));
   }
 
   Map<String, Object> startExecution(Map<String, Object> arguments) throws HopException {

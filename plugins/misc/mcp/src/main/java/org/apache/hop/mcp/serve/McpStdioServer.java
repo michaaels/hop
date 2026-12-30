@@ -138,7 +138,8 @@ public final class McpStdioServer {
       instructions.append(
           " start_execution runs a pipeline or workflow of the project for real, with all it does to"
               + " data and other systems: call it only for one the person asked for or agreed to;"
-              + " stop_execution stops it. verify_file checks one with the databases and other"
+              + " stop_execution stops it. get_execution_rows gives sample rows of a run, when its"
+              + " run configuration keeps some. verify_file checks one with the databases and other"
               + " systems it uses, and test_connection tests a connection.");
     }
     if (offers(tools, McpManageTools.CREATE_PROJECT)) {

@@ -62,6 +62,7 @@ public final class McpAgentTools {
           McpExecutionTools.LIST_EXECUTIONS,
           McpExecutionTools.GET_EXECUTION,
           McpExecutionTools.GET_EXECUTION_LOG,
+          McpExecutionTools.GET_EXECUTION_ROWS,
           McpProposeTools.PROPOSE_PIPELINE_CHANGE,
           McpProposeTools.PROPOSE_WORKFLOW_CHANGE,
           McpProposeTools.GET_PROPOSAL,

@@ -46,7 +46,7 @@ READ_TOOLS = ["list_nodes", "get_node", "search_nodes", "get_component_schema",
 PROPOSE_TOOLS = ["propose_pipeline_change", "propose_workflow_change", "propose_metadata_change",
                  "propose_metadata_object", "get_proposal", "list_proposals", "get_transform",
                  "get_action", "get_metadata_object", "compare_files", "get_execution_log"]
-RUN_TOOLS = ["start_execution", "stop_execution", "verify_file", "test_connection"]
+RUN_TOOLS = ["start_execution", "stop_execution", "get_execution_rows", "verify_file", "test_connection"]
 # Of the Hop server in metadata/server/mcp-server.json
 SERVER_PORT = 18690
 MANAGE_TOOLS = ["list_projects", "create_project", "create_environment", "set_variables",
@@ -595,6 +595,16 @@ def run(client, tools):
     written = {transform["name"]: transform["metrics"].get("Written") for transform in counted["transforms"]}
     check(counted["path"] == "run/count.hpl" and not counted["failed"] and written.get("Rows") == 5,
           "the pipeline ran with the parameter it was given: %s" % counted)
+
+    # Its run configuration keeps the first rows of each transform
+    error, rows = client.call("get_execution_rows", {"id": counted["id"]})
+    check(not error and [(t["name"], t["samples"][0]["total"]) for t in rows["transforms"]]
+          == [("Done", 5), ("Rows", 5)], "get_execution_rows lists what there are rows of: %s" % rows)
+    error, rows = client.call("get_execution_rows", {"id": counted["id"], "transform": "Rows", "limit": 2})
+    sample = {} if error else rows["samples"][0]
+    check([field["name"] for field in sample.get("fields", [])] == ["country", "api_token"]
+          and sample["total"] == 5 and sample["rows"] == [["BE", "[redacted]"]] * 2,
+          "get_execution_rows gives rows, without a secret: %s" % rows)
 
     error, started = client.call("start_execution", {"path": "run/endless.hwf", **recorded})
     check(not error and started["running"] is True, "start_execution starts a workflow: %s" % started)

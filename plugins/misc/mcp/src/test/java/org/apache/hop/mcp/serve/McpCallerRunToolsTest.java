@@ -67,6 +67,7 @@ class McpCallerRunToolsTest {
         List.of(
             McpRunTools.START_EXECUTION,
             McpRunTools.STOP_EXECUTION,
+            McpExecutionTools.GET_EXECUTION_ROWS,
             McpCheckTools.VERIFY_FILE,
             McpCheckTools.TEST_CONNECTION);
     McpCallerRunTools tools = callerTools();
