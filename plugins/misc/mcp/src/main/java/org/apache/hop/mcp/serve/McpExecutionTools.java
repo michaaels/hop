@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -131,6 +132,7 @@ public final class McpExecutionTools {
   private static final String OFFSET = "offset";
   private static final String CHILDREN = "children";
   private static final String TRANSFORM = "transform";
+  private static final String FIELDS = "fields";
   private static final String FAILURE = "failure";
   private static final String STARTED_AT = "startedAt";
   private static final String PARENT_ID = "parentId";
@@ -365,11 +367,12 @@ public final class McpExecutionTools {
         GET_EXECUTION_ROWS,
         "Get sample rows of one execution of a pipeline: those that the execution data profile of"
             + " its run configuration kept of what each transform wrote, such as the first ones."
-            + " Without 'transform', it lists the transforms that have samples. With it, it gives"
-            + " their fields and rows, a row as the list of its values: look there for where the"
-            + " data goes wrong. 'total' says how many rows a sample holds. This is real data: call"
-            + " it only when the person asks for it or agreed to it. A value in a field with the"
-            + " name of a secret shows as [redacted].",
+            + " Without 'transform', it lists the transforms that have samples, and as 'profiled'"
+            + " the fields it kept the lowest and highest value, the nulls and the lengths of."
+            + " With it, it gives the rows, a row as the list of its values: look there for where"
+            + " the data goes wrong. 'total' says how many rows a sample holds, and the last rows"
+            + " come newest first. This is real data: call it only when the person asks for it or"
+            + " agreed to it. A value in a field with the name of a secret shows as [redacted].",
         """
         {"type": "object",
          "properties": {
@@ -377,6 +380,8 @@ public final class McpExecutionTools {
            "location": {"type": "string", "description": "%s"},
            "transform": {"type": "string",
              "description": "The name of the transform whose rows to return"},
+           "fields": {"type": "array", "items": {"type": "string"},
+             "description": "The names of the fields to return, all by default"},
            "limit": {"type": "integer", "minimum": 1, "maximum": %d,
              "description": "The most rows of each sample to return, %d by default"}},
          "required": ["id"]}
@@ -582,23 +587,36 @@ public final class McpExecutionTools {
             return result;
           }
           String name =
-              samples.transforms().stream()
-                  .filter(transform.toString().trim()::equalsIgnoreCase)
-                  .findFirst()
-                  .orElseThrow(
-                      () ->
-                          new RefusedException(
-                              "There are no rows of a transform '"
-                                  + transform
-                                  + "' in this execution, but of: "
-                                  + String.join(", ", samples.transforms())));
+              find(
+                  transform.toString(),
+                  samples.transforms(),
+                  "There are no rows of a transform '%s' in this execution, but of: ");
+          Set<String> fields = new HashSet<>();
+          if (arguments.get(FIELDS) instanceof List<?> asked) {
+            for (Object field : asked) {
+              fields.add(
+                  find(
+                      String.valueOf(field),
+                      samples.fields(name),
+                      "The rows have no field '%s', but: "));
+            }
+          }
           Set<String> secrets = redactor.secretValues(variables);
           result.put(TRANSFORM, name);
-          result.put(
-              "samples",
-              samples.rows(name, limit, redactor, text -> redactor.redactLog(text, secrets)));
+          result.putAll(
+              samples.rows(
+                  name, fields, limit, redactor, text -> redactor.redactLog(text, secrets)));
           return result;
         });
+  }
+
+  /** One of these names, in any case. */
+  private static String find(String asked, List<String> names, String missing) throws HopException {
+    return names.stream()
+        .filter(asked.trim()::equalsIgnoreCase)
+        .findFirst()
+        .orElseThrow(
+            () -> new RefusedException(missing.formatted(asked) + String.join(", ", names)));
   }
 
   /** The execution information location to read, which has to be one of the project. */
