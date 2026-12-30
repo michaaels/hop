@@ -1,0 +1,147 @@
+# Prueba con la HP Mini: Hop 2.21
+
+Punto de encuentro entre la sesión de Claude de la **nube** y la del **equipo local**. Quien empieza lee este archivo; quien termina un paso lo actualiza.
+
+**Turno: equipo local**, a partir del paso 2. Actualizado el 2026-12-30 por la nube.
+
+Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, juntas en `mcp-all`. La prueba anterior, con Hop 2.20 y el conector 2.7.2, queda como estaba: esta usa otras carpetas y otro puerto.
+
+## Reglas
+
+- Este archivo está en la rama `mcp-drafts` de `michaaels/hop`. Antes de empezar y antes de subir, `git pull --ff-only`. Nunca se fuerza la subida.
+- Cada paso terminado: cambiar su estado, anotar el resultado, confirmar y subir.
+- El equipo local ejecuta y anota. El código lo cambia la nube.
+- **La rama es pública.** Aquí no se escriben contraseñas, direcciones de red, nombres de usuario ni rutas personales. Se dice «HP Mini», «Fedora» o «la carpeta de Hop».
+- Las contraseñas las escribe la persona en su terminal. No se piden en el chat ni se abren los archivos que las guardan.
+
+## Pasos
+
+| Paso | Quién | Estado |
+| --- | --- | --- |
+| 1. Escribir los guiones y ensayarlos | nube | hecho |
+| 2. Fedora: compilar Hop 2.21 | local | pendiente |
+| 3. HP Mini: instalarlo, poner la contraseña y arrancar el servidor | local, y la persona para la contraseña | pendiente |
+| 4. Fedora: preparar el proyecto | local, y la persona para la contraseña | pendiente |
+| 5. Prueba automática, tres vueltas | local | pendiente |
+| 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | pendiente |
+| 7. Apagar el servidor con un `hop run` en marcha | local | pendiente |
+| 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | pendiente |
+| 9. Revisar los resultados y corregir | nube | pendiente |
+
+### Paso 2. Fedora: compilar Hop 2.21
+
+Hace falta un **JDK 21**, unos 8 GB libres e internet. La primera vez descarga muchas dependencias. En la nube, ya descargadas, tarda poco más de 2 minutos.
+
+```bash
+mkdir -p ~/hop-221 && git clone --depth 1 --branch mcp-all https://github.com/michaaels/hop ~/hop-221/fuente
+```
+
+```bash
+cd ~/hop-221/fuente && ./mvnw -B -T 1C -pl assemblies/client,plugins/misc/mcp,plugins/misc/lint -am -DskipTests -Drat.skip=true -Dspotless.check.skip=true -Dcheckstyle.skip=true package
+```
+
+Si el Java del sistema no es el 21, `JAVA_HOME` tiene que apuntar al JDK 21. La nube no pudo compilar tres plugins porque no llega a sus repositorios: `monetdb`, `kafka` y `splunk`. Si alguno falla aquí, se quita su bloque de `assemblies/plugins/pom.xml` y se repite; la prueba no los usa.
+
+Descomprimirlo y añadir los dos plugins que Hop trae aparte, el del MCP y el de revisión:
+
+```bash
+cd ~/hop-221 && unzip -q fuente/assemblies/client/target/hop-client-2.21.0-SNAPSHOT.zip && for p in mcp lint; do unzip -qo fuente/plugins/misc/$p/target/hop-misc-$p-2.21.0-SNAPSHOT.zip -d hop; done && ls hop/plugins/misc
+```
+
+En la lista tienen que salir `lint` y `mcp`.
+
+### Paso 3. HP Mini: servidor
+
+Copiar a la HP Mini `hop-client-2.21.0-SNAPSHOT.zip` (unos 390 MB) y `servidor.sh`, que está junto a este archivo. Allí:
+
+```bash
+bash servidor.sh instala hop-client-2.21.0-SNAPSHOT.zip
+```
+
+```bash
+bash servidor.sh clave
+```
+
+```bash
+bash servidor.sh arranca
+```
+
+La contraseña la escribe la persona. **Conviene que lleve una `ñ` o una tilde**, porque es uno de los fallos que se corrigieron. Si la HP Mini tiene varias direcciones, se indica la buena: `bash servidor.sh arranca DIRECCIÓN`. Escucha en el puerto 8182. `servidor.sh estado` dice la memoria que usa.
+
+### Paso 4. Fedora: proyecto
+
+La persona escribe la misma contraseña. Solo hace falta una vez:
+
+```bash
+python3 prueba.py --hop ~/hop-221/hop --prepara
+```
+
+Si el Java del sistema no es el 21, antes `export HOP_JAVA_HOME=` con la carpeta del 21, también en los pasos siguientes.
+
+### Paso 5. Prueba automática
+
+Tres veces seguidas, y anotar cada vuelta en la tabla con la memoria del servidor:
+
+```bash
+python3 prueba.py --hop ~/hop-221/hop --servidor DIRECCIÓN
+```
+
+Son 21 comprobaciones. No imprime la dirección ni la contraseña. Al terminar, `servidor.sh estado` tiene que decir `NullPointerException en el registro: 0`; en la prueba anterior había varias.
+
+### Paso 6. Corte de red
+
+```bash
+python3 prueba.py --hop ~/hop-221/hop --servidor DIRECCIÓN --corte
+```
+
+El guion avisa cuándo quitar la red de la HP Mini, cable y WiFi, y cuándo volver a ponerla. Mientras falta, cada consulta tarda 30 segundos y dice que el servidor no responde. Son 7 comprobaciones.
+
+### Paso 7. El servidor desaparece
+
+Con la misma `HOP_CONFIG_FOLDER` que usa la prueba, desde la carpeta de Hop:
+
+```bash
+HOP_CONFIG_FOLDER=~/.config/hop-221/config ./hop run -e casa -f '${PROJECT_HOME}/prueba-sinfin.hpl' -r 'HP Mini'
+```
+
+A los 15 segundos, `bash servidor.sh para` en la HP Mini. `hop run` tiene que terminar solo, con un error, en unos 10 segundos: antes esperaba para siempre. Después se vuelve a arrancar el servidor.
+
+### Paso 8. Live Sync
+
+1. Dar de alta el MCP en Claude Code y abrir una conversación nueva, para que aparezcan las herramientas:
+
+```bash
+claude mcp add --scope user hop-221 --env HOP_CONFIG_FOLDER=$HOME/.config/hop-221/config -- $HOME/hop-221/hop/hop mcp serve -n prueba -e casa
+```
+
+Si hace falta, se añade también `--env HOP_JAVA_HOME=...`.
+
+2. Abrir Hop: `HOP_CONFIG_FOLDER=~/.config/hop-221/config ./hop-gui.sh`. En la configuración, encender *Reload file if changed on filesystem*. Elegir el proyecto `prueba-hp-mini` y el entorno `casa`, y abrir `prueba-bien.hpl`.
+3. Con el dibujo a la vista, pedir a Claude:
+
+> Con el MCP hop-221, en prueba-bien.hpl pon 20 filas en «Filas» y añade entre «Numero» y «Fin» un paso que solo deje pasar los números pares. Ejecútalo en la HP Mini y dime cuántas filas salen.
+
+4. Anotar qué se ve. Lo esperado: en uno o dos segundos, una marca amarilla en «Filas» y marcas verdes en el paso y las conexiones nuevas, y la respuesta de Claude con 10 filas. Un clic en un hueco vacío quita las marcas.
+5. Cambiar algo en la pestaña **sin guardar**, pedir a Claude otro cambio en el mismo archivo y después guardar. Lo esperado: la pestaña conserva lo tuyo y, al guardar, Hop pregunta antes de pisar lo de Claude.
+6. Pedir a Claude que deshaga su último cambio.
+
+## Resultados
+
+| Vuelta | Correctas | Duración | Memoria del servidor | Qué falló |
+| --- | --- | --- | --- | --- |
+| Ensayo de la nube, velocidad normal | 21 de 21 | 37 s | 392 MB | nada |
+| Ensayo de la nube, servidor muy lento, 1 | 21 de 21 | 46 s | — | nada |
+| Ensayo de la nube, servidor muy lento, 2 | 21 de 21 | 49 s | 430 MB | nada |
+| Ensayo de la nube, corte de red de 90 s | 7 de 7 | 103 s | — | nada |
+| HP Mini, 1 | | | | |
+| HP Mini, 2 | | | | |
+| HP Mini, 3 | | | | |
+| HP Mini, corte de red | | | | |
+
+Notas de los pasos 7 y 8:
+
+- …
+
+## Registro
+
+- 2026-12-30 · nube · Paso 1 hecho. Compilado entero el Hop 2.21 con todas las ramas juntas. Ensayados los pasos 3 a 7 con dos instalaciones en una misma máquina, una contraseña con `ñ` y el servidor en un solo núcleo muy ocupado. Al apagar el servidor, `hop run` terminó con un error a los 9 segundos. Del paso 8 se ha ensayado que las marcas salen en el Hop de escritorio, no la conversación.

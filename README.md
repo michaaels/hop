@@ -16,4 +16,5 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
 - `next/<branch>` is an open pull request that clashes with #10274, already joined with it. With those, the open ones can be merged in any order. `guion/une_next.py` brings them up to date with the real `main`.
 - `publicar-en-apache-hop.sh` posts the replies to reviews and publishes what is ready. It finds out by itself what that is, shows only that, and asks one question. `guion/genera.py` writes it from the texts, and `guion/prueba.py` tests it with a simulated GitHub.
 - `textos/<number>.comment.md` is a reply to the review of the pull request with that number.
+- `hp-mini/` tests `mcp-all` on two real computers, one of them an old laptop as the Hop server. `hp-mini/CONTINUAR.md` has the steps and results, in Spanish.
 - `resumen.md` lists the decisions behind them, and `tabla-de-paso.md` where each tool of the connector for Hop 2.20 ends up, both in Spanish.
