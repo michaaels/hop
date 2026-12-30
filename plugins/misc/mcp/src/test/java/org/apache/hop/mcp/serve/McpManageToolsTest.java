@@ -24,8 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.apache.hop.core.config.HopConfig;
 import org.apache.hop.core.exception.HopException;
@@ -530,6 +532,77 @@ class McpManageToolsTest {
     assertEquals(last.toString(), result.get("configFile"));
     assertEquals("10.0.0.8", McpTestHopServices.read(last).get(0).getValue());
     assertEquals("10.0.0.1", McpTestHopServices.read(first).get(0).getValue());
+  }
+
+  @Test
+  void theVariablesOfTwoEnvironmentsAreCompared() throws Exception {
+    hop.project("default", variable("COMPANY", "ACME", ""), variable("REGION", "EMEA", ""));
+    hop.project("sales", variable("REGION", "north", ""), variable("DB_PASSWORD", "", ""));
+    hop.parents.put("sales", "default");
+    hop.environment(
+        "dev",
+        "sales",
+        variable("DB_HOST", "10.0.0.7", ""),
+        variable("DB_USER", "etl", ""),
+        variable("DB_PASSWORD", "s3cr3t", ""),
+        variable("API_TOKEN", "${VAULT_TOKEN}", ""),
+        variable("LOGIN", "Encrypted 2be98afc86aa7f2e4cb79ce10df90acde", ""),
+        variable("DEBUG", "Y", ""));
+    hop.environment(
+        "prod",
+        "sales",
+        variable("DB_HOST", "10.0.0.8", ""),
+        variable("DB_USER", "etl", ""),
+        variable("DB_PASSWORD", "s3cr3t", ""),
+        variable("API_TOKEN", "${PROD_TOKEN}", ""),
+        variable("LOGIN", "Encrypted 2be98afc86aa7f2e4cb79ce10df90acde", ""),
+        variable("REGION", "", ""),
+        variable("PROXY", "", ""));
+
+    Map<String, Object> result =
+        tools.compareEnvironments(Map.of("environment", "dev", "otherEnvironment", "prod"));
+
+    Map<String, Object> expected = new LinkedHashMap<>();
+    expected.put("environment", "dev");
+    expected.put("otherEnvironment", "prod");
+    expected.put("same", false);
+    expected.put("onlyInEnvironment", List.of("DEBUG"));
+    expected.put("onlyInOtherEnvironment", List.of("PROXY"));
+    // REGION is that of the project in dev
+    expected.put("differs", List.of("API_TOKEN", "DB_HOST", "REGION"));
+    expected.put("emptyInOtherEnvironment", List.of("PROXY", "REGION"));
+    // Not even that these are the same
+    expected.put("notCompared", List.of("DB_PASSWORD", "LOGIN"));
+    assertEquals(expected, result);
+    for (String value : List.of("s3cr3t", "10.0.0", "etl", "north", "2be98", "VAULT", "ACME")) {
+      assertFalse(result.toString().contains(value), result::toString);
+    }
+  }
+
+  @Test
+  void aSecretThatIsOnlyEmptyInOneEnvironmentDiffers() throws Exception {
+    hop.project("sales", variable("DB_PASSWORD", "", ""));
+    hop.environment("dev", "sales", variable("DB_PASSWORD", "s3cr3t", ""));
+    Path file = hop.environment("prod", "sales");
+
+    Map<String, Object> result =
+        tools.compareEnvironments(Map.of("environment", "dev", "otherEnvironment", "prod"));
+    assertEquals(List.of("DB_PASSWORD"), result.get("differs"));
+    assertEquals(List.of("DB_PASSWORD"), result.get("emptyInOtherEnvironment"));
+
+    // An environment is the same as itself, also when its file is gone
+    Files.delete(file);
+    result = tools.compareEnvironments(Map.of("environment", "prod", "otherEnvironment", "prod"));
+    assertEquals(true, result.get("same"));
+    assertEquals(Set.of(file.toString()), result.get("filesNotFound"));
+
+    String message =
+        message(
+            IllegalArgumentException.class,
+            arguments ->
+                tools.compareEnvironments(
+                    Map.of("environment", "dev", "otherEnvironment", "test")));
+    assertTrue(message.contains("There is no environment 'test'"), message);
   }
 
   @Test

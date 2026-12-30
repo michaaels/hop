@@ -208,7 +208,7 @@ See xref:hop-tools/hop-mcp.adoc#_proposals[Proposals] and xref:hop-tools/hop-mcp
 
 == Let the assistant set up projects and plugins
 
-With the *Manage tools*, the assistant can create a project and its environments, set their variables, and install a plugin of the marketplace.
+With the *Manage tools*, the assistant can create a project and its environments, set and compare their variables, and install a plugin of the marketplace.
 
 Say first where new projects may go:
 

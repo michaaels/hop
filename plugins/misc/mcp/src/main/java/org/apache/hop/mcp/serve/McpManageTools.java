@@ -21,11 +21,13 @@ import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.vfs2.FileObject;
@@ -42,6 +44,7 @@ import org.apache.hop.core.plugins.installspec.IPluginInstallService;
 import org.apache.hop.core.plugins.installspec.PluginInstallServiceLocator;
 import org.apache.hop.core.projects.IProjectsService;
 import org.apache.hop.core.projects.ProjectsServiceLocator;
+import org.apache.hop.core.util.CredentialRedactor;
 import org.apache.hop.core.variables.DescribedVariable;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.core.vfs.HopVfs;
@@ -66,12 +69,14 @@ public final class McpManageTools {
   public static final String CREATE_PROJECT = "create_project";
   public static final String CREATE_ENVIRONMENT = "create_environment";
   public static final String SET_VARIABLES = "set_variables";
+  public static final String COMPARE_ENVIRONMENTS = "compare_environments";
   public static final String LIST_PLUGINS = "list_plugins";
   public static final String INSTALL_PLUGIN = "install_plugin";
 
   private static final String NAME = "name";
   private static final String PROJECT = "project";
   private static final String ENVIRONMENT = "environment";
+  private static final String OTHER_ENVIRONMENT = "otherEnvironment";
   private static final String PURPOSE = "purpose";
   private static final String VARIABLES = "variables";
   private static final String VALUE = "value";
@@ -263,6 +268,26 @@ public final class McpManageTools {
             this,
             redactor,
             this::setVariables));
+    tools.add(
+        McpTools.projectSpecification(
+            jsonMapper,
+            COMPARE_ENVIRONMENTS,
+            "Compare the variables of two environments, such as development and production: which"
+                + " only one of them has, which have another value and which have none. An"
+                + " environment also has the variables of its project. Values are never returned."
+                + " 'notCompared' names the secrets, of which this only tells whether they have a"
+                + " value.",
+            """
+            {"type": "object",
+             "properties": {
+               "environment": {"type": "string", "description": "The one environment"},
+               "otherEnvironment": {"type": "string", "description": "The other environment"}},
+             "required": ["environment", "otherEnvironment"]}
+            """,
+            McpTools.READ_ONLY,
+            this,
+            redactor,
+            this::compareEnvironments));
     tools.add(
         McpTools.projectSpecification(
             jsonMapper,
@@ -529,6 +554,106 @@ public final class McpManageTools {
     }
     result.put(NOTE, "This server, and Hop GUI, read them when they start.");
     return result;
+  }
+
+  Map<String, Object> compareEnvironments(Map<String, Object> arguments) throws HopException {
+    IProjectsService projects = projects();
+    String environment = existingEnvironment(projects, McpTools.text(arguments, ENVIRONMENT));
+    String other = existingEnvironment(projects, McpTools.text(arguments, OTHER_ENVIRONMENT));
+    Set<String> filesNotFound = new LinkedHashSet<>();
+    Map<String, String> values = environmentVariables(projects, environment, filesNotFound);
+    Map<String, String> otherValues = environmentVariables(projects, other, filesNotFound);
+
+    List<String> differs = new ArrayList<>();
+    List<String> notCompared = new ArrayList<>();
+    for (Map.Entry<String, String> variable : values.entrySet()) {
+      String name = variable.getKey();
+      String value = variable.getValue();
+      String there = otherValues.get(name);
+      if (there == null) {
+        continue;
+      }
+      boolean empty = value.isEmpty() || there.isEmpty();
+      if (!empty && (isSecret(name, value) || isSecret(name, there))) {
+        notCompared.add(name);
+      } else if (!value.equals(there)) {
+        differs.add(name);
+      }
+    }
+    Map<String, Object> differences = new LinkedHashMap<>();
+    putUnlessEmpty(differences, "onlyInEnvironment", missingIn(otherValues, values));
+    putUnlessEmpty(differences, "onlyInOtherEnvironment", missingIn(values, otherValues));
+    putUnlessEmpty(differences, "differs", differs);
+
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put(ENVIRONMENT, environment);
+    result.put(OTHER_ENVIRONMENT, other);
+    result.put("same", differences.isEmpty());
+    result.putAll(differences);
+    putUnlessEmpty(result, "emptyInEnvironment", empty(values));
+    putUnlessEmpty(result, "emptyInOtherEnvironment", empty(otherValues));
+    putUnlessEmpty(result, "notCompared", notCompared);
+    putUnlessEmpty(result, "filesNotFound", filesNotFound);
+    return result;
+  }
+
+  /**
+   * The variables Hop has with an environment, by name: those of its project, which come after
+   * those of its parent projects, and then its own.
+   *
+   * @param filesNotFound gets the files of the environment that aren't there
+   */
+  private Map<String, String> environmentVariables(
+      IProjectsService projects, String environment, Set<String> filesNotFound)
+      throws HopException {
+    String project =
+        projects.listProjectNames().stream()
+            .filter(name -> projects.listEnvironments(name).contains(environment))
+            .findFirst()
+            .orElseThrow();
+    // The project itself last
+    Set<String> family = new LinkedHashSet<>();
+    for (String next = project;
+        next != null && family.add(next);
+        next = projects.getParentProject(next, variables)) {}
+    List<DescribedVariable> all = new ArrayList<>();
+    for (String member : new ArrayList<>(family).reversed()) {
+      all.addAll(projects.getProjectVariables(member, variables));
+    }
+    for (String file : projects.getEnvironmentConfigFiles(environment)) {
+      String resolved = variables.resolve(file);
+      if (HopVfs.fileExists(resolved)) {
+        all.addAll(read(resolved).getDescribedVariables());
+      } else {
+        filesNotFound.add(filename(resolved));
+      }
+    }
+    Map<String, String> values = new TreeMap<>();
+    all.forEach(variable -> values.put(variable.getName(), Const.NVL(variable.getValue(), "")));
+    return values;
+  }
+
+  /** Whether a value is a secret, by the name of its variable or by itself. */
+  private boolean isSecret(String name, String value) {
+    return !McpRedactor.isOnlyVariables(value)
+        && (redactor.matches(name)
+            || CredentialRedactor.isSensitiveName(name)
+            || !value.equals(redactor.redact(value)));
+  }
+
+  private static List<String> missingIn(Map<String, String> values, Map<String, String> others) {
+    return others.keySet().stream().filter(name -> !values.containsKey(name)).toList();
+  }
+
+  private static List<String> empty(Map<String, String> values) {
+    return values.keySet().stream().filter(name -> values.get(name).isEmpty()).toList();
+  }
+
+  private static void putUnlessEmpty(
+      Map<String, Object> result, String key, Collection<String> names) {
+    if (!names.isEmpty()) {
+      result.put(key, names);
+    }
   }
 
   /** Hop saves nothing when it has no hop-config.json to save to, and doesn't say so. */
