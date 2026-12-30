@@ -18,9 +18,9 @@
 package org.apache.hop.mcp.serve;
 
 import java.time.Duration;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -28,6 +28,7 @@ import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.failure.FailureClassifier;
 import org.apache.hop.core.logging.ILogChannel;
 import org.apache.hop.core.variables.IVariables;
+import org.apache.hop.core.variables.Variables;
 import org.apache.hop.pipeline.PipelineMeta;
 import org.apache.hop.pipeline.engine.IPipelineEngine;
 import org.apache.hop.workflow.WorkflowMeta;
@@ -43,7 +44,7 @@ import org.apache.hop.www.RemoteHopServer;
  *
  * <p>The remote engines stop following a run once the server doesn't answer, as in a short cut of
  * the network, while it goes on there. This keeps asking, so that it is still known and can be
- * stopped.
+ * stopped, and doesn't wait long for a request that gets no answer.
  */
 final class McpRemoteRun implements McpRuns.Engine {
   /** How long a server can be silent before what runs there isn't followed anymore. */
@@ -71,9 +72,9 @@ final class McpRemoteRun implements McpRuns.Engine {
     String containerId();
 
     /** Whether it has ended there, or the server doesn't know it anymore. */
-    boolean hasEnded(RemoteHopServer server) throws Exception;
+    boolean hasEnded(RemoteHopServer server, IVariables variables) throws Exception;
 
-    void stop(RemoteHopServer server) throws Exception;
+    void stop(RemoteHopServer server, IVariables variables) throws Exception;
   }
 
   private final Flow flow;
@@ -84,8 +85,8 @@ final class McpRemoteRun implements McpRuns.Engine {
   private final String filename;
   private final ILogChannel log;
 
-  /** The executions in the location that are of something else. */
-  private final Set<String> looked = new HashSet<>();
+  /** The executions in the location that are of something else, also as told by a late answer. */
+  private final Set<String> looked = ConcurrentHashMap.newKeySet();
 
   private volatile String id;
   private volatile boolean stopRequested;
@@ -94,7 +95,7 @@ final class McpRemoteRun implements McpRuns.Engine {
   /**
    * @param flow what to run
    * @param server where it runs
-   * @param variables what resolves the variables in the settings of the server
+   * @param variables what resolves the variables in the settings of the server, such as the engine
    * @param executions what reads the execution information locations
    * @param location the location that shows what the server records
    * @param filename the file of the project it is, which the server doesn't record
@@ -110,7 +111,9 @@ final class McpRemoteRun implements McpRuns.Engine {
       ILogChannel log) {
     this.flow = flow;
     this.server = server;
-    this.variables = variables;
+    // A copy, as the engine keeps the lock on its own for as long as it asks the server itself
+    this.variables = new Variables();
+    this.variables.copyFrom(variables);
     this.executions = executions;
     this.location = location;
     this.filename = filename;
@@ -157,7 +160,9 @@ final class McpRemoteRun implements McpRuns.Engine {
   /** Nothing is sent to a server that doesn't answer, or refuses the user name and password. */
   private void requireServer() throws HopException {
     try {
-      server.requestServerStatus(variables);
+      executions.serverWait().ask(server, () -> server.requestServerStatus(variables));
+    } catch (McpServerWait.SilentServerException e) {
+      throw new McpRuns.NotStartedException(e.getMessage(), e);
     } catch (Exception e) {
       Matcher status = HTTP_STATUS.matcher(ExceptionUtils.getStackTrace(e));
       throw new McpRuns.NotStartedException(
@@ -215,7 +220,7 @@ final class McpRemoteRun implements McpRuns.Engine {
     boolean silent = false;
     while (true) {
       try {
-        if (flow.hasEnded(server)) {
+        if (executions.serverWait().ask(server, () -> flow.hasEnded(server, variables))) {
           return;
         }
         if (silent) {
@@ -279,7 +284,14 @@ final class McpRemoteRun implements McpRuns.Engine {
    */
   private boolean askToStop(boolean logs) {
     try {
-      flow.stop(server);
+      executions
+          .serverWait()
+          .ask(
+              server,
+              () -> {
+                flow.stop(server, variables);
+                return null;
+              });
       return true;
     } catch (Exception e) {
       if (logs) {
@@ -323,15 +335,15 @@ final class McpRemoteRun implements McpRuns.Engine {
     }
 
     @Override
-    public boolean hasEnded(RemoteHopServer server) throws Exception {
+    public boolean hasEnded(RemoteHopServer server, IVariables variables) throws Exception {
       HopServerPipelineStatus status =
-          server.requestPipelineStatus(pipeline, name(), containerId(), NO_LOG);
+          server.requestPipelineStatus(variables, name(), containerId(), NO_LOG);
       return status.getStatusDescription() == null || status.isFinished() || status.isStopped();
     }
 
     @Override
-    public void stop(RemoteHopServer server) throws Exception {
-      server.requestStopPipeline(pipeline, name(), containerId());
+    public void stop(RemoteHopServer server, IVariables variables) throws Exception {
+      server.requestStopPipeline(variables, name(), containerId());
     }
 
     private String name() {
@@ -375,15 +387,15 @@ final class McpRemoteRun implements McpRuns.Engine {
     }
 
     @Override
-    public boolean hasEnded(RemoteHopServer server) throws Exception {
+    public boolean hasEnded(RemoteHopServer server, IVariables variables) throws Exception {
       HopServerWorkflowStatus status =
-          server.requestWorkflowStatus(workflow, name(), containerId(), NO_LOG);
+          server.requestWorkflowStatus(variables, name(), containerId(), NO_LOG);
       return status.getStatusDescription() == null || status.isFinished() || status.isStopped();
     }
 
     @Override
-    public void stop(RemoteHopServer server) throws Exception {
-      server.requestStopWorkflow(workflow, name(), containerId());
+    public void stop(RemoteHopServer server, IVariables variables) throws Exception {
+      server.requestStopWorkflow(variables, name(), containerId());
     }
 
     private String name() {
