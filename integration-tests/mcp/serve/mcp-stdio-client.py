@@ -37,9 +37,10 @@ TIMEOUT = 120
 # The last one is a password the propose run gives as a value, which the server refuses
 SECRETS = ["ItSup3rS3cretPassword", "ItVar1ableS3cretValue", "ItPr0posedS3cretValue"]
 READ_TOOLS = ["list_nodes", "get_node", "search_nodes", "get_component_schema", "get_metadata_schema",
-              "validate_file"]
+              "validate_file", "list_executions", "get_execution"]
 PROPOSE_TOOLS = ["propose_pipeline_change", "propose_workflow_change", "propose_metadata_object",
-                 "get_proposal", "list_proposals", "get_transform", "get_action", "compare_files"]
+                 "get_proposal", "list_proposals", "compare_files", "get_transform", "get_action",
+                 "get_execution_log"]
 APPLIED_CONNECTION = "mcp-applied-connection"
 
 failures = []
@@ -171,6 +172,7 @@ def propose(client, tools):
           "list_proposals lists the proposal: %s" % listed)
 
     read_parts(client)
+    execution_log(client)
 
     # The XML get_transform returns is what replace_transform takes: replacing a transform with it
     # changes nothing, and a change to it is proposed
@@ -417,6 +419,52 @@ def read_parts(client):
     check(error and "excluded" in message, "compare_files refuses an excluded file: %s" % message)
 
 
+def executions(client):
+    """The script ran load-orders.hpl, which can't connect, old-load.hpl, which is excluded, and
+    load-orders.hpl again from a workflow whose own run isn't recorded."""
+    error, listed = client.call("list_executions", {})
+    runs = [] if error else listed["executions"]
+    check(not error and listed["location"] == "executions" and listed["more"] is False
+          and [(run["name"], run["path"], run["failed"]) for run in runs]
+          == [("load-orders", "subject/load-orders.hpl", True)],
+          "list_executions lists the run of load-orders.hpl only: %s" % listed)
+    if len(runs) != 1:
+        return None
+    error, listed = client.call("list_executions", {"status": "failed", "children": True})
+    children = [] if error else [run for run in listed["executions"] if "parentId" in run]
+    check(not error and [run["name"] for run in listed["executions"]] == ["load-orders"] * 2
+          and len(children) == 1 and children[0]["id"] != runs[0]["id"],
+          "list_executions with children lists the run that the workflow started: %s" % listed)
+    error, run = client.call("get_execution", {"id": runs[0]["id"]})
+    failure = {} if error else run.get("failure", {})
+    check(not error and run["runConfiguration"] == "recorded"
+          and failure.get("component") == {"kind": "transform", "pluginId": "TableInput",
+                                           "name": "Read orders"}
+          and failure.get("executionId") == run["id"],
+          "get_execution says where the run failed: %s" % run)
+    check("message" not in failure and "warehouse" not in json.dumps(run),
+          "get_execution leaves out the message, which names the database: %s" % run)
+    check([transform["name"] for transform in run.get("transforms", [])] == ["Read orders", "Done"],
+          "get_execution gives the metrics of each transform: %s" % run.get("transforms"))
+    return run["id"]
+
+
+def execution_log(client):
+    # A propose tool: a log can quote settings and data
+    run_id = executions(client)
+    error, log = client.call("get_execution_log", {"id": run_id})
+    check(not error and "connect" in log["failure"].get("message", "")
+          and log["offset"] + log["lines"] == log["total"] and "Read orders" in log["log"],
+          "get_execution_log returns the message of the failure and the log: %s" % log)
+    error, first = client.call("get_execution_log", {"id": run_id, "offset": 0, "limit": 1})
+    check(not error and first["lines"] == 1 and "\n" not in first["log"]
+          and "run configuration 'recorded'" in first["log"],
+          "get_execution_log returns the lines asked for: %s" % first)
+    error, message = client.call("get_execution_log", {"id": "../../project-config"})
+    check(error and "is not the id of an execution" in message,
+          "a path is no id of an execution: %s" % message)
+
+
 def connection(name, password):
     return {"name": name, "rdbms": {"POSTGRESQL": {
         "hostname": "${WAREHOUSE_HOST}", "port": "5432", "databaseName": "warehouse",
@@ -448,6 +496,15 @@ def apply(client, tools, home):
     _, listed = client.call("list_proposals", {})
     check(listed["proposals"] == [], "list_proposals no longer lists it: %s" % listed)
 
+    # Compared with the pipeline of the project: another transform, and one with another name
+    error, result = client.call("compare_files", {"path": "subject/load-orders.hpl", "otherPath": path})
+    only = {} if error else result.get("onlyInPath", {})
+    check(not error and result["same"] is False
+          and [t["name"] for t in only.get("transforms", [])] == ["Read orders"]
+          and only.get("hops") == [{"from": "Read orders", "to": "Done", "enabled": True}]
+          and {"name": "Done", "otherName": "Start"} in result.get("renamed", []),
+          "compare_files tells how two pipelines differ: %s" % result)
+
     # A file that changed since the proposal was made is left alone
     error, audit = client.call("propose_pipeline_change", {
         "path": path, "edits": [{"op": "add_transform", "name": "Audit", "pluginId": "Dummy", "x": 300, "y": 100}]})
@@ -465,15 +522,6 @@ def apply(client, tools, home):
     error, applied = client.call("apply_proposal", {"id": again.get("id")})
     check(not error and "<name>Audit</name>" in open(file, encoding="utf-8").read(),
           "proposed again, the change is applied: %s" % applied)
-
-    # Compared with the pipeline of the project: another transform, and one with another name
-    error, result = client.call("compare_files", {"path": "subject/load-orders.hpl", "otherPath": path})
-    only = {} if error else result.get("onlyInPath", {})
-    check(not error and result["same"] is False
-          and [t["name"] for t in only.get("transforms", [])] == ["Read orders"]
-          and only.get("hops") == [{"from": "Read orders", "to": "Done", "enabled": True}]
-          and {"name": "Done", "otherName": "Start"} in result.get("renamed", []),
-          "compare_files tells how two pipelines differ: %s" % result)
 
     # Rejecting writes nothing
     error, proposal = client.call("propose_pipeline_change", {
@@ -606,6 +654,7 @@ def main():
             check(error, "get_node of an unknown id is an error: %s" % message)
 
             validate(client)
+            executions(client)
     except Exception as e:  # noqa: BLE001 - report and fail
         check(False, str(e))
     finally:
