@@ -227,6 +227,299 @@ you have to acknowledge this by using the following check-box.
 
 https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
 FIN_DEL_TEXTO
+cat > "$carpeta/issue10.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support).
+
+"What uses the table `orders`?" is one of the first things an agent is asked, before a table changes or when a load goes wrong. The harvest knows the connection a transform uses, but not the table. So the agent reads one file after the other, or misses some.
+
+So I would like the harvest to keep the tables that transforms and actions use, as nodes with the label `table`:
+
+- `READS` and `WRITES` edges, from what a transform declares for lineage, its settings and its SQL, also when that is in a file of the project.
+- The names as the project has them. A variable stays an expression, and no SQL is stored.
+- When a table can't be told, such as one that a field names, that is kept as well. An agent then doesn't take what it finds for all there is.
+
+I have this with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr10.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+`hop mcp harvest` keeps the database tables that transforms and actions use. `search_nodes` finds a table by its name, and `get_node` gives what reads, writes or uses it.
+
+- A table comes from what a transform declares for lineage (`@RelationalLineage`, `IDeclaresLineage`), from its settings of the type `RDBMS_TABLE` and from its SQL. Nothing runs, and no database is asked for anything.
+- `orders` and `public.orders` are two tables, and so is `orders` on two connections. `${SCHEMA}.orders` stays as it is written.
+- When a table can't be told, the transform points to a table named `?` on its connection. `get_node` of another table on that connection names it as `unknownTables`, and so does a search that finds no table.
+
+**Worth a look in review**
+
+- The parser of the OpenLineage plugin reads the SQL, but a default Hop doesn't have that plugin. `SqlTableScanner` is for those: it looks for the names after words such as `FROM`, `JOIN` and `INTO`. I compared both on the 3,723 SQL statements of the integration tests and samples, and 97% give the same tables.
+- The first harvest with this version updates every pipeline and workflow that uses a table.
+
+**Tested**
+
+- New tests in `TableFinderTest` and `SqlTableScannerTest`, and for `get_node` and `search_nodes` in `McpReadToolsTest`.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against a small client assembled from this branch. They look for the table of the sample project now.
+- In that client, with and without the OpenLineage plugin: a `WITH` clause, variables, SQL in a file, a table that a field names, and transforms and actions that load, look up, truncate and check a table.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
+cat > "$carpeta/issue11.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support).
+
+Once `apply_proposal` wrote a change, there is no way back through the server. A person who changes their mind looks for the old file in Git, if it was committed. Or the agent proposes the opposite change, and that gives another file than there was.
+
+So I would like a tool in the apply scope, `undo_proposal`. It puts the file back as it was before a proposal was applied, byte for byte, or removes the file that the proposal created.
+
+- Only by the caller who applied the proposal, and only when the file didn't change since.
+- For an hour by default, the time that a proposal is kept. The server keeps the old file in memory, as it does the proposals.
+
+I have this with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr11.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+`undo_proposal` puts the file back as it was before a proposal was applied, byte for byte, or removes the file that the proposal created. It is a tool of the apply scope and takes the id of the proposal.
+
+- `apply_proposal` returns `undoUntil`: the proposal expiry of the MCP configuration, counted from when it was applied.
+- It is refused when the file changed since. Of several proposals for one file, the last one is undone first.
+- It works for the proposals of agent tools too, such as `propose_metadata_object`, when the tool wrote the file it proposed. Otherwise there is no `undoUntil`.
+- Each caller undoes only what it applied, and the log says who undid what.
+
+**Worth a look in review**
+
+- `McpProposals` keeps the old files in memory, with the same limits as the proposals: 100 per caller and 1000 in all.
+
+**Tested**
+
+- New tests in `McpApplyToolsTest`, `McpProposalsTest`, `McpAgentToolsTest` and `McpMetadataToolsTest`. The tests that cover every tool, such as `McpSecurityTest`, cover it too.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against a small client assembled from this branch. They undo a change and a new connection now.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
+cat > "$carpeta/issue12.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support).
+
+"What is different in the copy of this pipeline that works?" An agent can only answer that by reading every transform of both files. A plain diff of the XML doesn't help much: it is full of positions, dates and users.
+
+So I would like a tool in the propose scope, `compare_files`, for two pipelines or two workflows of the project. It gives:
+
+- the transforms or actions and the hops that only one of them has, and those that only got another name;
+- a diff of each one that differs, and of the other settings, such as the parameters.
+
+Where something is on the canvas doesn't count, nor who saved the files and when. Secrets are redacted, as in a proposal.
+
+I have this with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr12.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+`compare_files` compares two pipelines, or two workflows, of the project as they are now. It is a propose tool, as it shows settings, and it changes nothing.
+
+- `onlyInPath` and `onlyInOtherPath` hold the transforms or actions and the hops that only one of the files has, `renamed` those with the same settings and another name. The Git plugin finds a rename the same way.
+- `changed` holds a diff of each transform or action that differs, with its error handling. `settings` is a diff of the rest.
+- Positions, dates, users and Hop versions don't count, nor does an empty setting that the other file leaves out.
+- The diffs are redacted as those of a proposal are. A password that differs shows as `[redacted, changed]`, one that is only encoded in another way doesn't show.
+
+**Worth a look in review**
+
+- All diffs together are limited to 50,000 characters. Beyond that, a transform is listed without its diff, and `name` compares it by itself.
+
+**Tested**
+
+- New tests in `McpFileComparisonTest`. The tests that cover every tool, such as `McpSecurityTest`, cover it too.
+- In a small client assembled from this branch: 500 pipelines and workflows of the integration tests, each compared with a copy that was moved and saved on another date (all the same), and with one with a change in one transform or action (only that one is given).
+- The scripts of the three mcp integration tests, over STDIO and HTTP.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
+cat > "$carpeta/issue13.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support).
+
+A pipeline that works in development and fails in production often misses a variable there. The manage tools create environments and set their variables, but nothing tells what one environment has and the other lacks. Someone has to put two files next to each other.
+
+So I would like a tool in the manage scope, `compare_environments`. It tells which variables only one of two environments has, which have another value and which have none. An environment also has the variables of its project.
+
+It returns names, never a value. For a secret, it only tells whether both environments have one.
+
+I have this with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr13.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+`compare_environments` compares the variables of two environments. It is a tool of the manage scope and changes nothing.
+
+- `onlyInEnvironment` and `onlyInOtherEnvironment`, `differs`, and `emptyInEnvironment` and `emptyInOtherEnvironment` give names of variables. No value is returned.
+- An environment has the variables of its parent projects and its project first, and then those of its own files, as when Hop enables it.
+- `notCompared` names the secrets that both have a value for: by the redact patterns, by a name such as `API_KEY`, or as they are encoded.
+- `filesNotFound` names the files of an environment that aren't there.
+
+**Tested**
+
+- New tests in `McpManageToolsTest`. The tests that cover every tool, such as `McpSecurityTest`, cover it too.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against a small client assembled from this branch. They compare two environments now.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
+cat > "$carpeta/issue14.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support).
+
+A pipeline can end well and still write the wrong data. `get_execution` only gives row counts, so an agent can't see at which transform the values go wrong. Hop often has the answer: an execution data profile keeps sample rows of each transform.
+
+So I would like a tool in the run scope, `get_execution_rows`, that returns those rows for an execution of a pipeline, also one that ran on a Hop server.
+
+They are real data. That is why it is in the run scope, and off by default: who may run a pipeline gets at its data anyway. Values in fields with the name of a secret are redacted.
+
+I have this with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr14.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+`get_execution_rows` returns the sample rows that Hop kept of an execution of a pipeline, when its run configuration names an execution data profile. It is a tool of the run scope and changes nothing.
+
+- With only the `id`, it lists the transforms that have samples and how many rows these hold, and the fields that a data profile covers. With a `transform`, it gives their fields and rows, 20 of each sample unless `limit` says otherwise. `fields` picks the fields.
+- It reads them where `get_execution` reads the execution, so also through a Remote location.
+- A value in a field whose name matches a redact pattern, or is that of a secret, shows as `[redacted]`. Credentials in a text are replaced, as in a log.
+- A text is cut after 1,000 characters, and a call after 100,000.
+- A value that lazy conversion left as the text of a file, and that is no number or date, comes as that text instead of failing the call. That is often the value someone looks for.
+
+**Worth a look in review**
+
+- The run scope is my choice for it: these are data, which the read and propose tools don't serve on purpose.
+- An agent can create such a profile with `propose_metadata_object`. Its description now says that a boolean that is left out is `false`: a data profile without its options does nothing.
+- Only pipelines have rows. What Hop keeps of an action also has the values of variables, so that is left out.
+
+**Tested**
+
+- New tests in `McpExecutionToolsTest`, with a File and a Caching File location, with samples that are kept per transform, and with a data profile. The tests that cover every tool, such as `McpSecurityTest`, cover it too.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against a small client assembled from this branch. They read the rows of a pipeline that they ran.
+- In a Hop with my other MCP branches too: a load on this machine and on a Hop server, recorded in files and in PostgreSQL, with a data profile, and a CSV file with a text in a number field.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_012Zz7vZrNFuNxyr9YmpEJiZ
+FIN_DEL_TEXTO
 
 # entrega|rama|en qué se apoya|título del aviso|título del pull request|qué es
 cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
@@ -234,6 +527,11 @@ cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
 3|mcp-run-remote|mcp-run-scope||hop mcp serve: the run scope on a Hop server, part of #10277|Ejecutar y parar flujos en un Hop Server
 4|mcp-run-checks|mcp-run-scope||hop mcp serve: verify_file and test_connection in the run scope, part of #10277|Probar conexiones y verificar archivos
 8|mcp-pipeline-settings|mcp-all-options|[Feature Request]: hop mcp serve: propose parameters, error handling, copies and partitioning|hop mcp serve: propose parameters, error handling, copies and partitioning, fixes #ISSUE|Parámetros, manejo de errores, copias y particiones
+10|mcp-table-uses||[Feature Request]: hop mcp harvest: the database tables that transforms and actions use|hop mcp harvest: the database tables that transforms and actions use, fixes #ISSUE|Buscar qué flujos usan una tabla
+11|mcp-undo-proposal||[Feature Request]: hop mcp serve: undo an applied proposal|hop mcp serve: undo_proposal puts the file of an applied proposal back, fixes #ISSUE|Deshacer un cambio aplicado
+12|mcp-compare-files||[Feature Request]: hop mcp serve: compare two pipelines or workflows|hop mcp serve: compare_files tells how two pipelines or workflows differ, fixes #ISSUE|Comparar dos flujos
+13|mcp-compare-environments|mcp-manage-scope|[Feature Request]: hop mcp serve: compare the variables of two environments|hop mcp serve: compare_environments tells how two environments differ, fixes #ISSUE|Comparar dos entornos
+14|mcp-execution-rows|mcp-run-scope|[Feature Request]: hop mcp serve: sample rows of an execution|hop mcp serve: get_execution_rows gives sample rows of an execution, fixes #ISSUE|Ver filas de muestra de una ejecución
 FIN_DE_LA_LISTA
 
 pide() {
@@ -274,11 +572,15 @@ cambio() {
   apunta "$pr"
 }
 
-# Está lista si se fusionó aquello en lo que se apoya, y la rama ya lo lleva
+# Está lista si no se apoya en nada, o si se fusionó aquello en lo que se apoya y la rama ya lo lleva
 : > "$carpeta/listas"
 while IFS='|' read -r -u 3 n rama base titulo_aviso titulo que; do
   publicado=$(pull_request "$rama")
   [ -z "$publicado" ] || continue
+  if [ -z "$base" ]; then
+    echo "$n|$rama|$titulo_aviso|$titulo|$que" >> "$carpeta/listas"
+    continue
+  fi
   if [[ $base != [0-9]* ]]; then
     base=$(pull_request "$base")
     [ -n "$base" ] || continue

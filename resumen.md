@@ -1,6 +1,6 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entregas en Apache Hop. Las demás esperan a que fusionen algo antes. Cuando toque, el guion `publicar-en-apache-hop.sh` enseña solo lo que ya se puede publicar y hace una sola pregunta.
+Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entregas en Apache Hop. Hay tres más que ya se pueden publicar: la 10, la 11 y la 12. Las demás esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` enseña solo lo que ya se puede publicar y hace una sola pregunta.
 
 ## Qué está publicado y qué espera
 
@@ -23,6 +23,11 @@ Todo está en ramas de `michaaels/hop`. El 29 de diciembre publicaste doce entre
 | 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Publicada: [#10320](https://github.com/apache/hop/pull/10320) |
 | 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
 | 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Publicada: [#10322](https://github.com/apache/hop/pull/10322) |
+| 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Lista para publicar |
+| 11. Deshacer un cambio aplicado | `mcp-undo-proposal` | Lista para publicar |
+| 12. Comparar dos flujos | `mcp-compare-files` | Lista para publicar |
+| 13. Comparar dos entornos | `mcp-compare-environments` | Cuando fusionen la 9 |
+| 14. Ver filas de muestra de una ejecución | `mcp-execution-rows` | Cuando fusionen la 2 |
 
 La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
 
@@ -52,6 +57,14 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Solo se ofrecen las opciones que el archivo guarda.** Antes algunas se ponían sin aviso y se perdían al guardar.
 - **Una partición sin esquema, o con un método que no existe, se rechaza.** Hop la aceptaría y haría otra cosa sin decirlo.
 
+## Tablas, deshacer, comparar y filas (10 a 14)
+
+- **Las tablas se sacan sin conectar a nada:** de las opciones de cada paso y de su SQL, también si está en un archivo. Cuando no se puede saber qué tabla es, el agente lo ve.
+- **Deshacer deja el archivo como estaba, byte a byte.** Se puede durante una hora y mientras el servidor MCP siga abierto. Si alguien tocó el archivo después, se niega.
+- **Al comparar flujos no cuentan** la posición en el lienzo, las fechas ni el usuario.
+- **Al comparar entornos solo salen nombres de variables,** nunca valores. De las claves dice únicamente si faltan.
+- **Las filas de muestra son datos de verdad,** por eso van con el permiso de ejecutar. Solo las hay si la configuración de ejecución tiene un perfil de datos. Las columnas con nombre de clave salen tapadas.
+
 ## Ejecutar flujos (2 y 3)
 
 - **Solo se ejecuta lo que deja auditoría.** Sin ella nadie podría saber cómo fue.
@@ -80,9 +93,10 @@ Queda uno sin preparar: el de los archivos abiertos, que explica la propuesta de
 - **De principio a fin, solo por MCP, en un Hop 2.21 real y vacío:** un proyecto, un entorno, una conexión REST, otra de correo, la auditoría y un pipeline con parámetros. El pipeline falló, el registro dijo por qué, se corrigió y volvió a ejecutarse bien. Después se instaló un plugin y se usó tras reiniciar. La clave no salió en ninguna respuesta.
 - **Un agente que para por MCP cuatro pipelines mientras se preparan:** antes de estos arreglos se vaciaron las cuatro tablas. Ahora las cuatro conservan sus filas.
 - **Un Hop Server que se corta, se cae, se reinicia u olvida la ejecución:** ocho situaciones con `hop run` de verdad. Antes, tres esperaban para siempre con un pipeline y una con un workflow.
-- **Todo junto en `mcp-all`:** 3.418 pruebas del motor, de los proyectos, del Marketplace y del MCP. Solo falló una de las inestables que explico abajo. También 266 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
+- **Encontrar un error en los datos, solo por MCP:** una carga acababa bien, pero con los importes mal. El agente vio en las filas de muestra en qué paso se estropeaban, lo corrigió, comparó las dos versiones y la volvió a ejecutar, aquí y en un Hop Server. También deshizo un cambio equivocado. La clave de la tabla no salió en ninguna respuesta.
+- **Todo junto en `mcp-all`:** 3.465 pruebas del motor, de los proyectos, del Marketplace y del MCP, sin ningún fallo. Hop se salta 17 de ellas en esta máquina. También 281 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
-- **El guion:** 16 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- **El guion:** 22 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
 - **Una prueba de Hop falla en mi máquina,** `HopSvgGraphics2DTest`, porque le falta un tipo de letra. También falla sin mis cambios.
 - **Cuatro pruebas de Hop fallan de vez en cuando,** también sin mis cambios: `finishedListenerFailureStillCompletesAndRestoresContext`, `failingPipelineCompletedExtensionPointIsCountedBeforeWaitersAreReleased`, `aDriverPreparesEveryConnectedTransformOnce` y `workflowSignalledBeforeItStartsIsStopped`. Si alguna sale en rojo en un pull request, basta con repetirla. La última la arregla la 1a.

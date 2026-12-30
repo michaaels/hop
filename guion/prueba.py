@@ -70,6 +70,9 @@ if p.startswith("pulls?"):
 raise SystemExit("no simulado: " + ruta)
 '''
 
+# No se apoyan en nada: están listas mientras no se publiquen
+SUELTAS = ("mcp-table-uses", "mcp-undo-proposal", "mcp-compare-files")
+
 bien = 0
 
 
@@ -80,7 +83,7 @@ def vale(condicion, que):
     bien += 1
 
 
-def estado(carpeta, fusionados=(), detras=None, publicados=()):
+def estado(carpeta, fusionados=(), detras=None, publicados=SUELTAS):
     """Lo que hay en Apache Hop: ramas con pull request, cuáles se fusionaron y qué rama va atrasada."""
     ramas = {"mcp-read-executions": 10274, "mcp-all-options": 10320}
     ramas.update({r: 10350 + i for i, r in enumerate(publicados)})
@@ -129,7 +132,7 @@ vale(r.returncode == 0 and NADA in r.stdout and not prs and "(s/n)" not in r.std
 r, st, prs, c, habia = caso(fusionados=[LEER])
 vale(r.returncode == 0 and ramas(prs) == [LOCAL] and not st["issues"],
      "con #10274 fusionado, publica solo la 2")
-vale(r.stdout.count("\n  2. ") == 1 and not re.search(r"\n  [348]\. ", r.stdout),
+vale(re.findall(r"\n  (\d+)\. ", r.stdout) == ["2"],
      "solo enseña lo que va a publicar")
 vale(prs[0]["base"] == "main" and "draft" not in prs[0] and "- [x] I hereby declare" in prs[0]["body"]
      and "- [ ] I hereby declare" not in prs[0]["body"], "es un pull request normal, con la licencia marcada")
@@ -153,12 +156,29 @@ vale(ramas(prs) == ["mcp-pipeline-settings"] and len(st["issues"]) == 1
      and aviso["title"].startswith("[Feature Request]: ") and "Priority: 3" in aviso["body"],
      "con la 7 fusionada, publica la 8 con su aviso")
 
-TODO = dict(fusionados=[LEER, OPCIONES, LOCAL], publicados=[LOCAL])
+r, st, prs, c, habia = caso(publicados=())
+vale(ramas(prs) == list(SUELTAS) and len(st["issues"]) == 3
+     and re.findall(r"\n  (\d+)\. ", r.stdout) == ["10", "11", "12"],
+     "lo que no se apoya en nada, lo publica ya, cada una con su aviso")
+vale(all(p["title"].endswith("fixes #%d" % a["number"]) and p["body"].startswith("Fixes #%d," % a["number"])
+         for p, a in zip(prs, st["issues"])), "cada pull request cierra su propio aviso")
+r, st = corre(c, "s\n")
+vale(NADA in r.stdout and len(nuevos(st, habia)) == 3 == len(st["issues"]), "y tampoco las duplica")
+r, st, prs, _, _ = caso(publicados=(SUELTAS[0],))
+vale(ramas(prs) == list(SUELTAS[1:]), "si una ya está publicada, solo publica las otras")
+
+MANDAR = "mcp-manage-scope"
+r, st, prs, _, _ = caso(publicados=SUELTAS + (MANDAR,))
+vale(not prs and NADA in r.stdout, "la 13 espera a la 9")
+r, st, prs, _, _ = caso(publicados=SUELTAS + (MANDAR,), fusionados=[MANDAR])
+vale(ramas(prs) == ["mcp-compare-environments"], "con la 9 fusionada, publica la 13")
+
+TODO = dict(fusionados=[LEER, OPCIONES, LOCAL], publicados=SUELTAS + (LOCAL,))
 r, st, prs, _, _ = caso(**TODO)
-vale(ramas(prs) == ["mcp-run-remote", "mcp-run-checks", "mcp-pipeline-settings"]
+vale(ramas(prs) == ["mcp-run-remote", "mcp-run-checks", "mcp-pipeline-settings", "mcp-execution-rows"]
      and (r.stdout + r.stderr).count("(s/n)") <= 1, "varias a la vez, con una sola respuesta")
 direcciones = re.findall(r"^https://github\.com/apache/hop/(?:issues|pull)/\d+$", r.stdout, re.M)
-vale(len(direcciones) == 4 == len(set(direcciones)), "al final da las cuatro direcciones")
+vale(len(direcciones) == 6 == len(set(direcciones)), "al final da las seis direcciones")
 for nombre, pr in zip(("3", "4"), prs):
     vale((RAIZ / "textos" / (nombre + ".pr.md")).read_text(encoding="utf-8").strip() in pr["body"],
          "la %s lleva su texto entero" % nombre)
@@ -169,11 +189,11 @@ def corta(corte):
     antes = len(prs) + len(st["issues"])
     r2, st = corre(c, "s\n")
     titulos = [x["title"] for x in nuevos(st, habia) + st["issues"]]
-    return r.returncode != 0 and antes < 4 and r2.returncode == 0 and len(titulos) == 4 == len(set(titulos))
+    return r.returncode != 0 and antes < 6 and r2.returncode == 0 and len(titulos) == 6 == len(set(titulos))
 
 
 with ThreadPoolExecutor(4) as grupo:
-    vale(all(grupo.map(corta, range(1, 5))), "cortado en cualquier paso, al repetirlo se completa sin duplicar")
+    vale(all(grupo.map(corta, range(1, 7))), "cortado en cualquier paso, al repetirlo se completa sin duplicar")
 
 r, st, prs, _, _ = caso(entorno={"GH_QUIEN": "otra"}, fusionados=[LEER])
 vale(r.returncode == 1 and not prs and "hace falta 'michaaels'" in r.stdout, "con otra cuenta no publica")

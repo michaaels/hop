@@ -10,8 +10,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 FIN = "FIN_DEL_TEXTO"
 
-# entrega, rama, en qué se apoya (pull request o rama ya publicada), título del aviso si le falta,
-# título del pull request y qué es
+# entrega, rama, en qué se apoya (pull request, rama o nada), título del aviso si le falta, título
+# del pull request y qué es
 ENTREGAS = [
     ("2", "mcp-run-scope", "10274", "",
      "hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277",
@@ -26,6 +26,26 @@ ENTREGAS = [
      "[Feature Request]: hop mcp serve: propose parameters, error handling, copies and partitioning",
      "hop mcp serve: propose parameters, error handling, copies and partitioning, fixes #ISSUE",
      "Parámetros, manejo de errores, copias y particiones"),
+    ("10", "mcp-table-uses", "",
+     "[Feature Request]: hop mcp harvest: the database tables that transforms and actions use",
+     "hop mcp harvest: the database tables that transforms and actions use, fixes #ISSUE",
+     "Buscar qué flujos usan una tabla"),
+    ("11", "mcp-undo-proposal", "",
+     "[Feature Request]: hop mcp serve: undo an applied proposal",
+     "hop mcp serve: undo_proposal puts the file of an applied proposal back, fixes #ISSUE",
+     "Deshacer un cambio aplicado"),
+    ("12", "mcp-compare-files", "",
+     "[Feature Request]: hop mcp serve: compare two pipelines or workflows",
+     "hop mcp serve: compare_files tells how two pipelines or workflows differ, fixes #ISSUE",
+     "Comparar dos flujos"),
+    ("13", "mcp-compare-environments", "mcp-manage-scope",
+     "[Feature Request]: hop mcp serve: compare the variables of two environments",
+     "hop mcp serve: compare_environments tells how two environments differ, fixes #ISSUE",
+     "Comparar dos entornos"),
+    ("14", "mcp-execution-rows", "mcp-run-scope",
+     "[Feature Request]: hop mcp serve: sample rows of an execution",
+     "hop mcp serve: get_execution_rows gives sample rows of an execution, fixes #ISSUE",
+     "Ver filas de muestra de una ejecución"),
 ]
 
 AVISO = """### What would you like to happen?
@@ -133,11 +153,15 @@ cambio() {
   apunta "$pr"
 }
 
-# Está lista si se fusionó aquello en lo que se apoya, y la rama ya lo lleva
+# Está lista si no se apoya en nada, o si se fusionó aquello en lo que se apoya y la rama ya lo lleva
 : > "$carpeta/listas"
 while IFS='|' read -r -u 3 n rama base titulo_aviso titulo que; do
   publicado=$(pull_request "$rama")
   [ -z "$publicado" ] || continue
+  if [ -z "$base" ]; then
+    echo "$n|$rama|$titulo_aviso|$titulo|$que" >> "$carpeta/listas"
+    continue
+  fi
   if [[ $base != [0-9]* ]]; then
     base=$(pull_request "$base")
     [ -n "$base" ] || continue
