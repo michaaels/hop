@@ -114,7 +114,12 @@ raise SystemExit("no simulado: " + ruta)
 '''
 
 # No se apoyan en nada: están listas mientras no se publiquen
-SUELTAS = ("mcp-table-uses", "mcp-undo-proposal", "mcp-compare-files")
+SUELTAS = ("gui-save-asks-first", "mcp-table-uses", "mcp-undo-proposal", "mcp-compare-files",
+           "mcp-arrange")
+BUSCAR = "mcp-search-files"
+
+# Lo que es solo un aviso, sin código
+PROPUESTA = next(aviso for _, rama, _, aviso, _, _ in genera.ENTREGAS if not rama)
 
 bien = 0
 
@@ -131,13 +136,14 @@ def vale(condicion, que):
 
 
 def estado(carpeta, fusionados=(), detras=None, publicados=SUELTAS, respondidos=RESPUESTAS,
-           con_nota=(), descripciones=()):
+           con_nota=(), descripciones=(), avisos=(PROPUESTA,)):
     """Lo que hay en Apache Hop: ramas con pull request, cuáles se fusionaron, qué rama va atrasada y
     en qué pull requests están ya las respuestas."""
     ramas = {"mcp-read-executions": 10274, "mcp-all-options": 10320}
     ramas.update({"rama-" + n: int(n) for n in RESPUESTAS})
     ramas.update({r: 10350 + i for i, r in enumerate(publicados)})
-    st = {"posts": 0, "issues": [], "detras": detras or {}, "comentarios": [
+    st = {"posts": 0, "detras": detras or {}, "issues": [
+        {"number": 10380 + i, "title": t, "body": ""} for i, t in enumerate(avisos)], "comentarios": [
         {"id": int(n), "en": n, "user": {"login": "michaaels"},
          "body": TEXTO(n + ".comment") + (NOTA if n in con_nota else ""),
          "html_url": "https://github.com/apache/hop/pull/%s#issuecomment-%s" % (n, n)} for n in respondidos] + [
@@ -165,6 +171,10 @@ def nuevos(st, habia):
     return [x for x in st["pulls"] if x["number"] not in habia]
 
 
+def avisos(st):
+    return [x for x in st["issues"] if x["number"] >= 10400]
+
+
 def caso(respuesta="s\n", entorno=None, **como):
     carpeta = Path(tempfile.mkdtemp(dir=TEMPORAL.name))
     habia = estado(carpeta, **como)
@@ -183,9 +193,9 @@ r, st, prs, _, _ = caso("")
 vale(r.returncode == 0 and NADA in r.stdout and not prs and "(s/n)" not in r.stdout + r.stderr,
      "si no toca nada, lo dice y no pregunta")
 
-r, st, prs, c, habia = caso(fusionados=[LEER])
-vale(r.returncode == 0 and ramas(prs) == [LOCAL] and not st["issues"],
-     "con #10274 fusionado, publica solo la 2")
+r, st, prs, c, habia = caso(fusionados=[LEER], publicados=SUELTAS + (BUSCAR,))
+vale(r.returncode == 0 and ramas(prs) == [LOCAL] and not avisos(st),
+     "con #10274 fusionado y la 18 publicada, publica solo la 2")
 vale(re.findall(r"\n  (\d+)\. ", r.stdout) == ["2"],
      "solo enseña lo que va a publicar")
 vale(prs[0]["base"] == "main" and "draft" not in prs[0] and "- [x] I hereby declare" in prs[0]["body"]
@@ -198,32 +208,42 @@ vale(r.returncode == 0 and not prs and "No se ha publicado nada." in r.stdout, "
 r, st, prs, _, _ = caso("", fusionados=[LEER])
 vale(r.returncode == 0 and not prs, "sin respuesta no publica nada")
 
-r, st, prs, _, _ = caso(fusionados=[LEER], detras={LOCAL: 3})
+r, st, prs, _, _ = caso(fusionados=[LEER])
+vale(ramas(prs) == [LOCAL, BUSCAR] and len(avisos(st)) == 1, "con #10274 fusionado, la 2 y la 18")
+
+r, st, prs, _, _ = caso(fusionados=[LEER], publicados=SUELTAS + (BUSCAR,), detras={LOCAL: 3})
 vale(not prs and NADA in r.stdout and "ponga al día la entrega 2" in r.stdout and "#10274" in r.stdout,
      "si la rama va atrasada, no la publica y dice qué pedir")
 
 r, st, prs, _, _ = caso(fusionados=[OPCIONES])
-aviso = st["issues"][0]
-vale(ramas(prs) == ["mcp-pipeline-settings"] and len(st["issues"]) == 1
+aviso = avisos(st)[0]
+vale(ramas(prs) == ["mcp-pipeline-settings"] and len(avisos(st)) == 1
      and prs[0]["title"].endswith("fixes #%d" % aviso["number"])
      and prs[0]["body"].startswith("Fixes #%d" % aviso["number"]) and "#ISSUE" not in prs[0]["body"]
-     and aviso["title"].startswith("[Feature Request]: ") and "Priority: 3" in aviso["body"],
+     and aviso["title"].startswith("[Feature Request]: ") and "Priority: 3" in aviso["body"]
+     and aviso["body"].strip().endswith("Component: AI"),
      "con la 7 fusionada, publica la 8 con su aviso")
 
 r, st, prs, _, _ = caso(publicados=SUELTAS + ("mcp-change-metadata",), fusionados=["rama-10276"])
-vale(ramas(prs) == ["mcp-xml-named-secrets"] and st["issues"][0]["title"].startswith("[Bug]: ")
-     and "### What happened?\n\n`hop mcp serve` hides" in st["issues"][0]["body"]
-     and "Generated" not in st["issues"][0]["body"] + prs[0]["body"],
+vale(ramas(prs) == ["mcp-xml-named-secrets"] and avisos(st)[0]["title"].startswith("[Bug]: ")
+     and "### What happened?\n\n`hop mcp serve` hides" in avisos(st)[0]["body"]
+     and "Generated" not in avisos(st)[0]["body"] + prs[0]["body"],
      "con #10276 fusionado, publica la 15 con un aviso de fallo, y sin la nota")
 
 r, st, prs, c, habia = caso(publicados=())
-vale(ramas(prs) == list(SUELTAS) and len(st["issues"]) == 3
-     and re.findall(r"\n  (\d+)\. ", r.stdout) == ["10", "11", "12"],
+vale(ramas(prs) == list(SUELTAS) and len(avisos(st)) == 5
+     and re.findall(r"\n  (\w+)\. ", r.stdout) == ["1j", "10", "11", "12", "16"],
      "lo que no se apoya en nada, lo publica ya, cada una con su aviso")
-vale(all(p["title"].endswith("fixes #%d" % a["number"]) and p["body"].startswith("Fixes #%d," % a["number"])
-         for p, a in zip(prs, st["issues"])), "cada pull request cierra su propio aviso")
+vale(all(p["title"].endswith("fixes #%d" % a["number"]) and re.match("Fixes #%d[,.]" % a["number"], p["body"])
+         for p, a in zip(prs, avisos(st))), "cada pull request cierra su propio aviso")
+vale(avisos(st)[0]["body"].strip().endswith("Component: Hop Gui"), "el aviso dice de qué parte de Hop es")
 r, st = corre(c, "s\n")
-vale(NADA in r.stdout and len(nuevos(st, habia)) == 3 == len(st["issues"]), "y tampoco las duplica")
+vale(NADA in r.stdout and len(nuevos(st, habia)) == 5 == len(avisos(st)), "y tampoco las duplica")
+r, st, prs, c, habia = caso(avisos=())
+vale(not prs and [x["title"] for x in avisos(st)] == [PROPUESTA]
+     and TEXTO("5.issue") in avisos(st)[0]["body"], "la propuesta es solo un aviso, sin pull request")
+r, st = corre(c, "s\n")
+vale(NADA in r.stdout and len(avisos(st)) == 1, "y no la repite")
 r, st, prs, _, _ = caso(publicados=(SUELTAS[0],))
 vale(ramas(prs) == list(SUELTAS[1:]), "si una ya está publicada, solo publica las otras")
 
@@ -232,7 +252,7 @@ def respuestas(st):
 
 
 r, st, prs, c, habia = caso(respondidos=())
-vale(r.returncode == 0 and respuestas(st) == RESPUESTAS and not prs and not st["issues"],
+vale(r.returncode == 0 and respuestas(st) == RESPUESTAS and not prs and not avisos(st),
      "responde en cada pull request")
 vale("licensed under" not in r.stdout + r.stderr
      and r.stdout.count("Respuesta a la revisión") == len(RESPUESTAS),
@@ -289,7 +309,11 @@ vale(not prs and NADA in r.stdout, "la 13 espera a la 9")
 r, st, prs, _, _ = caso(publicados=SUELTAS + (MANDAR,), fusionados=[MANDAR])
 vale(ramas(prs) == ["mcp-compare-environments"], "con la 9 fusionada, publica la 13")
 
-TODO = dict(fusionados=[LEER, OPCIONES, LOCAL], publicados=SUELTAS + (LOCAL,))
+COMPROBAR = "mcp-run-checks"
+r, st, prs, _, _ = caso(publicados=SUELTAS + (COMPROBAR,), fusionados=[COMPROBAR])
+vale(ramas(prs) == ["mcp-database-tables"], "con la 4 fusionada, publica la 17")
+
+TODO = dict(fusionados=[LEER, OPCIONES, LOCAL], publicados=SUELTAS + (LOCAL, BUSCAR))
 r, st, prs, _, _ = caso(**TODO)
 vale(ramas(prs) == ["mcp-run-remote", "mcp-run-checks", "mcp-pipeline-settings", "mcp-execution-rows"]
      and (r.stdout + r.stderr).count("(s/n)") <= 1, "varias a la vez, con una sola respuesta")
@@ -302,9 +326,9 @@ for nombre, pr in zip(("3", "4"), prs):
 
 def corta(corte):
     r, st, prs, c, habia = caso(entorno={"GH_CORTE": str(corte)}, **TODO)
-    antes = len(prs) + len(st["issues"])
+    antes = len(prs) + len(avisos(st))
     r2, st = corre(c, "s\n")
-    titulos = [x["title"] for x in nuevos(st, habia) + st["issues"]]
+    titulos = [x["title"] for x in nuevos(st, habia) + avisos(st)]
     return r.returncode != 0 and antes < 6 and r2.returncode == 0 and len(titulos) == 6 == len(set(titulos))
 
 

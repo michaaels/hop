@@ -6,12 +6,12 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
   - fixes: `stop-starting-workflow` (1a), `workflow-status-without-result` (1b), `server-login-utf8` (1c), `mcp-answer-on-missing-class` (1d), `replace-keeps-error-handling` (1e), `save-enum-with-body` (1f), `remote-run-always-ends` (1g), `stop-preparing-pipeline` (1h) and `stopped-does-not-empty-table` (1i);
   - building: `mcp-get-documentation` (6), `mcp-all-options` (7) and `mcp-manage-scope` (9);
   - `mcp-table-uses` (10), `mcp-undo-proposal` (11) and `mcp-compare-files` (12).
+- The ones that are ready: `gui-save-asks-first` (1j), `mcp-arrange` (16) and the proposal for Live Sync (5), on how a person in Hop GUI and an agent can work on the same project.
 - The ones that wait for something else to be merged:
-  - running: `mcp-run-scope` (2), `mcp-run-remote` (3), `mcp-run-checks` (4) and `mcp-execution-rows` (14);
+  - running: `mcp-run-scope` (2), `mcp-run-remote` (3), `mcp-run-checks` (4), `mcp-execution-rows` (14) and `mcp-database-tables` (17);
   - building: `mcp-pipeline-settings` (8) and `mcp-compare-environments` (13);
-  - `mcp-xml-named-secrets` (15), a fix: a secret that has its name next to it;
-  - the proposal for Live Sync (5): how a person in Hop GUI and an agent can work on the same project.
+  - `mcp-search-files` (18), and `mcp-xml-named-secrets` (15), a fix: a secret that has its name next to it.
 - `mcp-all` has all of them together, to try them out.
 - `publicar-en-apache-hop.sh` posts the replies to reviews and publishes what is ready. It finds out by itself what that is, shows only that, and asks one question. `guion/genera.py` writes it from the texts, and `guion/prueba.py` tests it with a simulated GitHub.
 - `textos/<number>.comment.md` is a reply to the review of the pull request with that number.
-- `resumen.md` lists the decisions behind them, in Spanish.
+- `resumen.md` lists the decisions behind them, and `tabla-de-paso.md` where each tool of the connector for Hop 2.20 ends up, both in Spanish.

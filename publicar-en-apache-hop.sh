@@ -35,6 +35,125 @@ al_salir() {
   fi
 }
 trap al_salir EXIT
+cat > "$carpeta/issue1j.md" <<'FIN_DEL_TEXTO'
+### Apache Hop version?
+
+SNAPSHOT-20261230
+
+### Java version?
+
+OpenJDK 21
+
+### Operating system
+
+Linux
+
+### What happened?
+
+A pipeline or workflow is open in Hop GUI, and something else changes its file: a `git pull`, another editor, another Hop GUI, an AI agent that works through `hop mcp serve`. One of the two changes is then lost, and nobody is told.
+
+**Steps to reproduce**
+
+1. Open a pipeline in Hop GUI and change something, without saving it.
+2. Change the file outside Hop GUI, such as the description of a transform.
+3. Save in Hop GUI. The change from outside is gone, without a question.
+
+With *Reload file if changed on filesystem* on, which is off by default, it is the other one that is lost: a second after step 2 the tab is reloaded, without a question. The same happens to what you change within a second after your own save.
+
+**What I expected**
+
+- Saving asks before it replaces what something else wrote.
+- A tab with changes that aren't saved keeps them. The SQL editor of the database perspective does that already.
+
+Next to it: when you close a tab, answer *Yes* to saving it, and then call off the save, such as with *No* to *Overwrite?*, the tab closes without saving.
+
+I have a fix with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Hop Gui
+FIN_DEL_TEXTO
+cat > "$carpeta/pr1j.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE.
+
+Hop GUI asks before a save undoes what something else wrote to the file, such as a `git pull` or an AI agent. That goes for pipelines, workflows, text files and the SQL editor.
+
+- `FileChangeGuard` keeps the hash of the file as the tab last read or wrote it, and compares that before a save. Only what is in the file counts, so a `git checkout` and back asks nothing.
+- *No* leaves both the file and the tab as they are. *Save as* to a file that exists asks once, as before.
+- With *Reload file if changed on filesystem* on, a tab with changes that aren't saved isn't reloaded. The SQL editor did that already.
+- A tab stays open when you close it, answer *Yes* to saving, and then call off the save. It closed without saving before.
+
+**Worth a look in review**
+
+- A save reads the file once more, to compare it. On a remote file system that is another request.
+- Metadata objects can still be overwritten this way. I left them out to keep this small.
+
+**Tested**
+
+- A new `SaveChangedFileUiTest`, with the real tabs and dialogs of a pipeline and a workflow, and `FileChangeGuardTest` and `HopGuiFileRefreshDelegateTest`.
+- Hop GUI itself on Linux, with the reload option off and on.
+- The unit tests of Hop GUI in `hop-ui`, and the UI tests of the pipeline and workflow canvas in `hop-ui-rcp`. Spotless, Checkstyle and RAT. Not Hop Web, and not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
+cat > "$carpeta/issue5.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support). This proposes how a person in Hop GUI and an agent can work on the same project at the same time. I would like to agree on it before I write it.
+
+### Context
+
+With `hop mcp serve`, an agent makes proposals for files of a project that a person may have open in Hop GUI. The person can't see them there: they show up in the chat of the agent, and in the file once they are applied.
+
+My connector for Hop 2.20 shows in Hop GUI and Hop Web what an agent changes, under the name *Live Sync*. The two steps below keep what worked there. The first is worth having without the second.
+
+That a person and an agent don't undo each other's changes is a bug of its own. I sent a fix for it: Hop GUI asks before a save replaces what something else wrote.
+
+### Step 1: proposals in Hop GUI
+
+- When a person turns it on, Hop GUI itself offers an agent the tools of `McpToolSet` for the open project. A proposal then builds on what the tab shows, and not on what was saved last. I tried `McpToolSet` in the process of Hop GUI, with the variables and metadata of the window, and it works there as it is.
+- A panel lists the proposals with their diff and findings. The person applies or rejects them there, as with the proposals of the AI Assistant. In an open tab that is one undo step.
+- The person sees which agent is connected and what it is doing, and can disconnect it.
+- In Hop Web the agent connects with a link that the person copies from their window. The link works once, for two minutes, and for that window alone. A caller without one gets the same answer whether or not anyone is working.
+
+### Step 2: see it on the canvas
+
+- What a proposal adds, changes or deletes is marked on the canvas before it is applied.
+- After it is applied, the person can step through the changes.
+
+### What I would leave out
+
+- An agent that clicks around in Hop GUI. It only makes proposals.
+- Files as the channel between an agent and Hop GUI. My connector uses a folder in the project for that on the desktop. With the tools in Hop GUI itself it isn't needed.
+
+### To agree on
+
+1. **Where the tools run.** I would let Hop GUI serve them. The alternative is that `hop mcp serve` stays the only server, and Hop GUI connects to it.
+2. **How an agent connects on the desktop.** I would use a port on 127.0.0.1 and the same kind of link as in Hop Web.
+3. **Who applies.** When a person can apply in Hop GUI, I would leave the apply tools off there by default.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI, Component: Hop Gui
+FIN_DEL_TEXTO
 cat > "$carpeta/pr2.md" <<'FIN_DEL_TEXTO'
 Part of #10277 and #9052: the first step named there, the run scope with the local engines.
 
@@ -577,9 +696,177 @@ you have to acknowledge this by using the following check-box.
 - [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
 - [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
 FIN_DEL_TEXTO
+cat > "$carpeta/issue16.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support).
+
+`propose_pipeline_change` and `propose_workflow_change` want an `x` and `y` for everything they add. An assistant can't see the canvas, so it works them out in its head. The more it adds, the more often transforms end up on top of each other or in an order that nobody can follow.
+
+Hop GUI has a button for that, *Arrange transforms* (auto-layout), and the code behind it is in the engine. So I would like two edits, `arrange_transforms` and `arrange_actions`:
+
+- As the last edit of a list they arrange everything along the hops. Any `x` and `y` will do for what is added before it.
+- With `names` they only arrange those, and what a person placed stays where it is.
+
+My connector for Hop 2.20 has this, and it is what makes a generated pipeline readable. I have it for `hop mcp serve` with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr16.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+`propose_pipeline_change` takes an edit `arrange_transforms` and `propose_workflow_change` an edit `arrange_actions`. They arrange along the hops, from left to right and without overlaps, with the layout and the default settings of *Arrange transforms* in Hop GUI.
+
+- Without `names` they arrange everything that is there by then. With `names` only those, as a block where they are now, as a Shift-click on the button does with a selection.
+- Notes move along with what they are next to, as in Hop GUI.
+- `PipelineEditor` and `WorkflowEditor` have them as edits, so another caller can use them too. The undo of a batch records the transforms, actions and notes that the layout moved.
+
+**Tested**
+
+- New tests in `PipelineEditorTest`, `WorkflowEditorTest`, `McpEditsTest` and `McpProposeToolsTest`.
+- All 3544 pipelines and workflows of the integration tests that open: only positions change, no two end up in the same place (they did in 12 files before), and arranging again changes nothing.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against the default client built from `main` with this branch. They arrange a new pipeline and a new workflow now.
+- Spotless, Checkstyle and RAT on `engine` and `hop-misc-mcp`. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
+cat > "$carpeta/issue17.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support), and a follow-up to the run tools of #10277.
+
+An assistant that writes a pipeline has to know the tables it reads and writes: what they are called, which columns they have, and which of those need a value. `hop mcp serve` can't tell it. So it guesses, or it asks its user to paste the DDL.
+
+I would like two tools in the run scope, next to `test_connection`:
+
+- `list_tables` lists the tables and views of a database connection of the project. A schema or a text in the name narrows it down.
+- `get_table` tells the columns of one: the type in the database, the Hop type, whether it takes null, a default, and the primary key.
+
+Both read the catalog of the database, never its rows, and run no SQL.
+
+My connector for Hop 2.20 compares a table with the columns that an assistant expects. These two do more with less. I have them with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr17.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+Two tools in the run scope, for an assistant that has to know the tables a pipeline reads and writes:
+
+- `list_tables` lists the tables and views of a database connection of the project, with their schema and comment. It takes a `schema`, a `search` and a `limit`, and leaves out what a database keeps for itself.
+- `get_table` tells the primary key of one and its columns: type, Hop type, whether it takes null, has a default or counts by itself, and the comment. When several schemas have a table of that name, it asks for the schema.
+
+**Worth a look in review**
+
+- They read the catalog through JDBC. What a client asks for is only compared with the names the database has, and never becomes part of SQL.
+- `hopType` comes from `DatabaseTypeMapper`, as a table without rows has none. It is left out for a type that only a value type plugin knows, such as `jsonb`.
+- What the tools that reach other systems share, such as the 45 seconds, is in a class of its own now, `McpConnections`. That part of `McpCheckTools` only moved.
+
+**Tested**
+
+- New tests in `McpDatabaseToolsTest`, on H2 and SQLite. The tests that cover every tool, such as `McpSecurityTest`, cover these too.
+- On PostgreSQL 16, MariaDB 10.11 (with the drivers of MySQL and MariaDB), Derby, HSQLDB, H2, SQLite and DuckDB, over STDIO: schemas and names in another case, partitioned tables, materialized views, a wrong password and a server that isn't there. No password in an answer or in the log.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against the default client built from `main` with this branch. They look at the tables of the knowledge store now.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
+cat > "$carpeta/issue18.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #9052 (MCP harvesting and server support).
+
+"Which pipelines use the column `customer_id`?" "Where do we still call the old host?" The harvest keeps no settings, for good reasons, so `search_nodes` can't answer these. An assistant now reads one transform after the other with `get_transform`, and misses some. Over HTTP it has no files of its own to search.
+
+I would like two tools in the propose scope, which serves settings already:
+
+- `search_files` finds a text in the settings of the pipelines and workflows of the project, and in its scripts and documentation. Each match tells the transform or action and the property, or the line of a script.
+- `get_file` returns one of those files, so that a whole pipeline takes one call.
+
+Metadata, configuration and data files stay out: any field of those can hold a secret, or data. Secrets are left out before the search, so a search can't tell what one is.
+
+My connector for Hop 2.20 has both, and they are what an agent starts with. I have them for `hop mcp serve` with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI
+FIN_DEL_TEXTO
+cat > "$carpeta/pr18.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #9052.
+
+Two tools in the propose scope:
+
+- `search_files` finds where the project uses a text, ignoring case. In a pipeline or workflow a match has the transform or action and the property, such as `sql`; in a script the number of the line. It takes a `path` to narrow it down, and a `limit`.
+- `get_file` returns a pipeline or workflow as a whole, or a script, by its lines.
+
+They serve pipelines, workflows and files that end in `.sql`, `.sh`, `.bat`, `.ps1`, `.py`, `.js`, `.md` or `.adoc`. Not metadata, configuration or data files, hidden files or *Excluded files*.
+
+**Worth a look in review**
+
+- Every file is redacted first and searched after that, so finding nothing is all a search for a password tells.
+- In a pipeline or workflow a secret shows as `[redacted]`, as with `get_transform`: an edit that would write that back is refused. In a script it shows as asterisks, as in a log.
+- The files are read again for each search. Hop's own 3600 pipelines and workflows take 5 seconds here.
+- The redaction of logs moved from `McpExecutionTools` to `McpRedactor`, as both use it now.
+
+**Tested**
+
+- New tests in `McpTextToolsTest`. The tests that cover every tool, such as `McpSecurityTest`, cover these too.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against the default client built from `main` with this branch. They search the project now.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
 
 # entrega|rama|en qué se apoya|título del aviso|título del pull request|qué es
 cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
+1j|gui-save-asks-first||[Bug]: Hop GUI: saving a tab silently undoes what something else wrote to its file|Hop GUI asks before a save undoes what something else wrote, fixes #ISSUE|Que Hop pregunte antes de pisar un archivo que cambió otro
+5|||[Feature Request]: Hop GUI: a person and an agent in the same project||Propuesta de Live Sync, sin código
 2|mcp-run-scope|10274||hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277|Ejecutar y parar flujos en local
 3|mcp-run-remote|mcp-run-scope||hop mcp serve: the run scope on a Hop server, part of #10277|Ejecutar y parar flujos en un Hop Server
 4|mcp-run-checks|mcp-run-scope||hop mcp serve: verify_file and test_connection in the run scope, part of #10277|Probar conexiones y verificar archivos
@@ -590,6 +877,9 @@ cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
 13|mcp-compare-environments|mcp-manage-scope|[Feature Request]: hop mcp serve: compare the variables of two environments|hop mcp serve: compare_environments tells how two environments differ, fixes #ISSUE|Comparar dos entornos
 14|mcp-execution-rows|mcp-run-scope|[Feature Request]: hop mcp serve: sample rows of an execution|hop mcp serve: get_execution_rows gives sample rows of an execution, fixes #ISSUE|Ver filas de muestra de una ejecución
 15|mcp-xml-named-secrets|10276|[Bug]: hop mcp serve shows a secret of a pipeline when its name is next to it|hop mcp serve: hide a secret that has its name next to it in a pipeline or workflow, fixes #ISSUE|Tapar la clave de un parámetro o una variable
+16|mcp-arrange||[Feature Request]: hop mcp serve: arrange a pipeline or workflow|hop mcp serve: arrange_transforms and arrange_actions lay out a proposal, fixes #ISSUE|Ordenar el dibujo de un flujo
+17|mcp-database-tables|mcp-run-checks|[Feature Request]: hop mcp serve: look up the tables and columns of a database|hop mcp serve: list_tables and get_table look up what a database has, fixes #ISSUE|Ver las tablas y columnas de una base de datos
+18|mcp-search-files|10274|[Feature Request]: hop mcp serve: find where a project uses a text|hop mcp serve: search_files and get_file serve the text of a project, fixes #ISSUE|Buscar un texto en los flujos y scripts
 FIN_DE_LA_LISTA
 
 pide() {
@@ -610,11 +900,16 @@ apunta() {
   direcciones="$direcciones$1"$'\n'
 }
 
+# El número de un aviso por su título, o nada si no existe
+numero_del_aviso() {
+  export TITULO_ISSUE=$1
+  pide "repos/$REPO/issues?creator=$CUENTA&state=all&per_page=100" \
+    '[.[] | select(.title == env.TITULO_ISSUE and (has("pull_request") | not)) | .number][0] // empty'
+}
+
 # El aviso de una entrega: lo crea si no existe y deja su número en 'numero'
 aviso() {
-  export TITULO_ISSUE=$2
-  numero=$(pide "repos/$REPO/issues?creator=$CUENTA&state=all&per_page=100" \
-    '[.[] | select(.title == env.TITULO_ISSUE and (has("pull_request") | not)) | .number][0] // empty')
+  numero=$(numero_del_aviso "$2")
   if [ -z "$numero" ]; then
     numero=$(gh api -X POST "repos/$REPO/issues" -f title="$2" \
       -F body=@"$carpeta/issue$1.md" --jq .number)
@@ -670,7 +965,11 @@ done
 # Está lista si no se apoya en nada, o si se fusionó aquello en lo que se apoya y la rama ya lo lleva
 : > "$carpeta/listas"
 while IFS='|' read -r -u 3 n rama base titulo_aviso titulo que; do
-  publicado=$(pull_request "$rama")
+  if [ -n "$rama" ]; then
+    publicado=$(pull_request "$rama")
+  else
+    publicado=$(numero_del_aviso "$titulo_aviso")
+  fi
   [ -z "$publicado" ] || continue
   if [ -z "$base" ]; then
     echo "$n|$rama|$titulo_aviso|$titulo|$que" >> "$carpeta/listas"
@@ -756,7 +1055,7 @@ while IFS='|' read -r -u 3 n rama titulo_aviso titulo que; do
   if [ -n "$titulo_aviso" ]; then
     aviso "$n" "$titulo_aviso"
   fi
-  cambio "$n" "$rama" "$titulo"
+  [ -z "$rama" ] || cambio "$n" "$rama" "$titulo"
 done 3< "$carpeta/listas"
 
 if [[ $quitar == [sS]* ]]; then

@@ -20,8 +20,16 @@ CON_NOTA = []
 CON_NOTA_PR = ["10327", "10329"]
 
 # entrega, rama, en qué se apoya (pull request, rama o nada), título del aviso si le falta, título
-# del pull request y qué es
+# del pull request y qué es. Sin rama es solo un aviso
 ENTREGAS = [
+    ("1j", "gui-save-asks-first", "",
+     "[Bug]: Hop GUI: saving a tab silently undoes what something else wrote to its file",
+     "Hop GUI asks before a save undoes what something else wrote, fixes #ISSUE",
+     "Que Hop pregunte antes de pisar un archivo que cambió otro"),
+    ("5", "", "",
+     "[Feature Request]: Hop GUI: a person and an agent in the same project",
+     "",
+     "Propuesta de Live Sync, sin código"),
     ("2", "mcp-run-scope", "10274", "",
      "hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277",
      "Ejecutar y parar flujos en local"),
@@ -59,7 +67,25 @@ ENTREGAS = [
      "[Bug]: hop mcp serve shows a secret of a pipeline when its name is next to it",
      "hop mcp serve: hide a secret that has its name next to it in a pipeline or workflow, fixes #ISSUE",
      "Tapar la clave de un parámetro o una variable"),
+    ("16", "mcp-arrange", "",
+     "[Feature Request]: hop mcp serve: arrange a pipeline or workflow",
+     "hop mcp serve: arrange_transforms and arrange_actions lay out a proposal, fixes #ISSUE",
+     "Ordenar el dibujo de un flujo"),
+    ("17", "mcp-database-tables", "mcp-run-checks",
+     "[Feature Request]: hop mcp serve: look up the tables and columns of a database",
+     "hop mcp serve: list_tables and get_table look up what a database has, fixes #ISSUE",
+     "Ver las tablas y columnas de una base de datos"),
+    ("18", "mcp-search-files", "10274",
+     "[Feature Request]: hop mcp serve: find where a project uses a text",
+     "hop mcp serve: search_files and get_file serve the text of a project, fixes #ISSUE",
+     "Buscar un texto en los flujos y scripts"),
 ]
+
+# De qué parte de Hop es cada aviso, cuando no es del MCP
+COMPONENTES = {
+    "1j": "Component: Hop Gui",
+    "5": "Component: AI, Component: Hop Gui",
+}
 
 AVISO = """### What would you like to happen?
 
@@ -71,7 +97,7 @@ Priority: 3
 
 ### Issue Component
 
-Component: AI"""
+%s"""
 
 
 FALLO = """### Apache Hop version?
@@ -96,7 +122,7 @@ Priority: 3
 
 ### Issue Component
 
-Component: AI"""
+%s"""
 
 
 def texto(nombre):
@@ -106,10 +132,12 @@ def texto(nombre):
 def archivos():
     for n in RESPUESTAS:
         yield "respuesta" + n, texto(n + ".comment")
-    for n, _, _, aviso, _, _ in ENTREGAS:
+    for n, rama, _, aviso, _, _ in ENTREGAS:
         if aviso:
-            yield "issue" + n, (FALLO if aviso.startswith("[Bug]") else AVISO) % texto(n + ".issue")
-        yield "pr" + n, texto(n + ".pr") + "\n\n" + texto("end-of-every-pr")
+            plantilla = FALLO if aviso.startswith("[Bug]") else AVISO
+            yield "issue" + n, plantilla % (texto(n + ".issue"), COMPONENTES.get(n, "Component: AI"))
+        if rama:
+            yield "pr" + n, texto(n + ".pr") + "\n\n" + texto("end-of-every-pr")
 
 
 def guion():
@@ -187,11 +215,16 @@ apunta() {
   direcciones="$direcciones$1"$'\n'
 }
 
+# El número de un aviso por su título, o nada si no existe
+numero_del_aviso() {
+  export TITULO_ISSUE=$1
+  pide "repos/$REPO/issues?creator=$CUENTA&state=all&per_page=100" \
+    '[.[] | select(.title == env.TITULO_ISSUE and (has("pull_request") | not)) | .number][0] // empty'
+}
+
 # El aviso de una entrega: lo crea si no existe y deja su número en 'numero'
 aviso() {
-  export TITULO_ISSUE=$2
-  numero=$(pide "repos/$REPO/issues?creator=$CUENTA&state=all&per_page=100" \
-    '[.[] | select(.title == env.TITULO_ISSUE and (has("pull_request") | not)) | .number][0] // empty')
+  numero=$(numero_del_aviso "$2")
   if [ -z "$numero" ]; then
     numero=$(gh api -X POST "repos/$REPO/issues" -f title="$2" \
       -F body=@"$carpeta/issue$1.md" --jq .number)
@@ -247,7 +280,11 @@ done
 # Está lista si no se apoya en nada, o si se fusionó aquello en lo que se apoya y la rama ya lo lleva
 : > "$carpeta/listas"
 while IFS='|' read -r -u 3 n rama base titulo_aviso titulo que; do
-  publicado=$(pull_request "$rama")
+  if [ -n "$rama" ]; then
+    publicado=$(pull_request "$rama")
+  else
+    publicado=$(numero_del_aviso "$titulo_aviso")
+  fi
   [ -z "$publicado" ] || continue
   if [ -z "$base" ]; then
     echo "$n|$rama|$titulo_aviso|$titulo|$que" >> "$carpeta/listas"
@@ -333,7 +370,7 @@ while IFS='|' read -r -u 3 n rama titulo_aviso titulo que; do
   if [ -n "$titulo_aviso" ]; then
     aviso "$n" "$titulo_aviso"
   fi
-  cambio "$n" "$rama" "$titulo"
+  [ -z "$rama" ] || cambio "$n" "$rama" "$titulo"
 done 3< "$carpeta/listas"
 
 if [[ $quitar == [sS]* ]]; then

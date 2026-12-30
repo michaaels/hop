@@ -1,26 +1,27 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Hay diecisiete pull requests en Apache Hop. Cuatro ya están fusionados. Las demás entregas esperan a que fusionen algo antes. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. Hay diecisiete pull requests en Apache Hop: cuatro fusionados, once aprobados y dos por revisar. Tres entregas más están listas para publicar, y nueve esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
 | Entrega | Rama | Estado |
 |---|---|---|
 | 1a. La orden de parar un workflow que arranca se pierde | `stop-starting-workflow` | **Fusionada**: [#10300](https://github.com/apache/hop/pull/10300) |
-| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Corregida: [#10302](https://github.com/apache/hop/pull/10302) |
+| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Aprobada: [#10302](https://github.com/apache/hop/pull/10302) |
 | 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | Aprobada: [#10304](https://github.com/apache/hop/pull/10304) |
 | 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | **Fusionada**: [#10306](https://github.com/apache/hop/pull/10306) |
 | 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | **Fusionada**: [#10308](https://github.com/apache/hop/pull/10308) |
-| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Corregida: [#10310](https://github.com/apache/hop/pull/10310) |
+| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Aprobada: [#10310](https://github.com/apache/hop/pull/10310) |
 | 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | **Fusionada**: [#10312](https://github.com/apache/hop/pull/10312) |
-| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Corregida: [#10314](https://github.com/apache/hop/pull/10314) |
-| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Corregida: [#10316](https://github.com/apache/hop/pull/10316) |
+| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Aprobada: [#10314](https://github.com/apache/hop/pull/10314) |
+| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Aprobada: [#10316](https://github.com/apache/hop/pull/10316) |
+| 1j. Guardar una pestaña pisa sin avisar lo que otro escribió en el archivo | `gui-save-asks-first` | Lista para publicar |
 | 2. Ejecutar y parar flujos en local | `mcp-run-scope` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 | 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
 | 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
-| 5. Propuesta de Live Sync, sin código | | Cuando contesten a [#10277](https://github.com/apache/hop/issues/10277) |
-| 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Corregida: [#10318](https://github.com/apache/hop/pull/10318) |
-| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Corregida: [#10320](https://github.com/apache/hop/pull/10320) |
+| 5. Propuesta de Live Sync, sin código | | Lista para publicar |
+| 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Aprobada: [#10318](https://github.com/apache/hop/pull/10318) |
+| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Aprobada: [#10320](https://github.com/apache/hop/pull/10320) |
 | 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
 | 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Corregida: [#10322](https://github.com/apache/hop/pull/10322) |
 | 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Sin revisar: [#10325](https://github.com/apache/hop/pull/10325) |
@@ -29,8 +30,11 @@ Todo está en ramas de `michaaels/hop`. Hay diecisiete pull requests en Apache H
 | 13. Comparar dos entornos | `mcp-compare-environments` | Cuando fusionen la 9 |
 | 14. Ver filas de muestra de una ejecución | `mcp-execution-rows` | Cuando fusionen la 2 |
 | 15. Tapar la clave de un parámetro o una variable | `mcp-xml-named-secrets` | Cuando fusionen [#10276](https://github.com/apache/hop/pull/10276) |
+| 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Lista para publicar |
+| 17. Ver las tablas y columnas de una base de datos | `mcp-database-tables` | Cuando fusionen la 4 |
+| 18. Buscar un texto en los flujos y scripts | `mcp-search-files` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 
-«Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están así [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276).
+«Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están aprobados [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). El revisor quiere fusionar primero #10274, después #10318 y #10320, y al final #10276. A #10318 y #10276 hay que unirles antes lo que ya esté fusionado.
 
 La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
 
@@ -90,14 +94,18 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Van con el permiso de ejecutar,** porque comprobar un archivo puede ejecutar código que lleva dentro. Por eso no aceptan propuestas sin aplicar.
 - **Otras conexiones, como REST o correo, se crean pero no se prueban:** Hop no tiene una forma común de hacerlo.
 
-## Live Sync (5)
+## Ordenar, tablas y buscar (16, 17 y 18)
 
-- **La propuesta va en tres pasos:** que nadie pierda trabajo, ver las propuestas dentro de Hop y verlas en el lienzo.
-- **El primero es un fallo de hoy.** Si un agente, o un `git pull`, cambia un archivo que tienes abierto, uno de los dos pierde sus cambios sin ningún aviso.
+- **Ordenar usa el botón que Hop ya tiene.** Puede ordenar solo lo nuevo y dejar en su sitio lo que colocó una persona.
+- **Las tablas se leen del catálogo de la base de datos,** nunca sus filas, y sin lanzar SQL. Van con el permiso de ejecutar porque se conectan.
+- **La búsqueda mira flujos, scripts y documentación.** Deja fuera las conexiones, la configuración y los datos, donde cualquier campo puede tener una clave.
+- **Las claves se tapan antes de buscar.** Así una búsqueda no puede adivinar una.
 
-## Otros fallos de Hop que encontré
+## Live Sync (1j y 5)
 
-Queda uno sin preparar: el de los archivos abiertos, que explica la propuesta de Live Sync.
+- **Lo primero era un fallo de Hop, y ya está arreglado (1j).** Si un agente, o un `git pull`, cambiaba un archivo que tenías abierto, uno de los dos perdía sus cambios sin ningún aviso. Ahora pregunta al guardar.
+- **La propuesta (5) va en dos pasos:** ver y aplicar las propuestas del agente dentro de Hop, y verlas marcadas en el lienzo.
+- **Está sin programar a propósito.** Es lo más grande que queda, y ellos tienen que decir antes dónde corre y quién aplica los cambios.
 
 ## Cómo lo comprobé
 
@@ -105,9 +113,12 @@ Queda uno sin preparar: el de los archivos abiertos, que explica la propuesta de
 - **Un agente que para por MCP cuatro pipelines mientras se preparan:** antes de estos arreglos se vaciaron las cuatro tablas. Ahora las cuatro conservan sus filas.
 - **Un Hop Server que se corta, se cae, se reinicia u olvida la ejecución:** ocho situaciones con `hop run` de verdad. Antes, tres esperaban para siempre con un pipeline y una con un workflow.
 - **Encontrar un error en los datos, solo por MCP:** una carga acababa bien, pero con los importes mal. El agente vio en las filas de muestra en qué paso se estropeaban, lo corrigió, comparó las dos versiones y la volvió a ejecutar, aquí y en un Hop Server. También deshizo un cambio equivocado. La clave de la tabla no salió en ninguna respuesta.
-- **Todo junto en `mcp-all`:** 3.465 pruebas del motor, de los proyectos, del Marketplace y del MCP, sin ningún fallo. Hop se salta 17 de ellas en esta máquina. También 281 comprobaciones de integración, por STDIO y por HTTP, sin fallos.
+- **Cargar una tabla desconocida, solo por MCP:** el agente miró qué tablas y columnas había, construyó la carga, la ordenó y funcionó a la primera. Después alguien cambió el nombre de una columna, y encontró los tres sitios que la usaban.
+- **Ocho bases de datos de verdad** para ver tablas y columnas: PostgreSQL, MariaDB con dos controladores, Derby, HSQLDB, H2, SQLite y DuckDB.
+- **Hop de escritorio abierto de verdad,** con un archivo que cambia por fuera: doce comprobaciones.
+- **Todo junto en `mcp-all`:** las 632 pruebas del MCP y 298 comprobaciones de integración, por STDIO y por HTTP, en un Hop casi completo, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
-- **El guion:** 30 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- **El guion:** 47 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
 - **Una prueba de Hop falla en mi máquina,** `HopSvgGraphics2DTest`, porque le falta un tipo de letra. También falla sin mis cambios.
 - **Cuatro pruebas de Hop fallan de vez en cuando,** también sin mis cambios: `finishedListenerFailureStillCompletesAndRestoresContext`, `failingPipelineCompletedExtensionPointIsCountedBeforeWaitersAreReleased`, `aDriverPreparesEveryConnectedTransformOnce` y `workflowSignalledBeforeItStartsIsStopped`. Si alguna sale en rojo en un pull request, basta con repetirla. La última la arregla la 1a.
