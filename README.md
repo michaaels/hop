@@ -12,6 +12,7 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
   - building: `mcp-pipeline-settings` (8) and `mcp-compare-environments` (13);
   - `mcp-search-files` (18), and `mcp-xml-named-secrets` (15), a fix: a secret that has its name next to it.
 - `mcp-all` has all of them together, to try them out.
+- `next/<branch>` is an open pull request that clashes with #10274, already joined with it. With those, the open ones can be merged in any order. `guion/une_next.py` brings them up to date with the real `main`.
 - `publicar-en-apache-hop.sh` posts the replies to reviews and publishes what is ready. It finds out by itself what that is, shows only that, and asks one question. `guion/genera.py` writes it from the texts, and `guion/prueba.py` tests it with a simulated GitHub.
 - `textos/<number>.comment.md` is a reply to the review of the pull request with that number.
 - `resumen.md` lists the decisions behind them, and `tabla-de-paso.md` where each tool of the connector for Hop 2.20 ends up, both in Spanish.

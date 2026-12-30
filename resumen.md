@@ -34,7 +34,9 @@ Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache H
 | 17. Ver las tablas y columnas de una base de datos | `mcp-database-tables` | Cuando fusionen la 4 |
 | 18. Buscar un texto en los flujos y scripts | `mcp-search-files` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
 
-«Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están aprobados [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). El revisor quiere fusionar primero #10274, después #10318 y #10320, y al final #10276. A #10318 y #10276 hay que unirles antes lo que ya esté fusionado.
+«Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están aprobados [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276).
+
+**Qué pasará cuando fusionen #10274.** Chocan con él #10318, #10322, #10327 y #10329, porque todos añaden cosas a las mismas listas. Ya están unidos y probados en las ramas `next/...`, y después se podrán fusionar en cualquier orden. #10276 va el último, como pidió el revisor. Ese día se publican también la 2 y la 18.
 
 La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
 
