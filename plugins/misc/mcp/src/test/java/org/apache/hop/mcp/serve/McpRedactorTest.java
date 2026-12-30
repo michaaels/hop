@@ -153,7 +153,7 @@ class McpRedactorTest {
         """
             .formatted(Encr.PASSWORD_ENCRYPTED_PREFIX + Encr.encryptPassword("hunter2"));
 
-    String served = DEFAULT.redactDiff(diff);
+    String served = DEFAULT.redactDiff(diff, "");
 
     assertTrue(served.startsWith("--- a/load.hpl\n+++ b/load.hpl\n@@ -1,6 +1,7 @@\n"), served);
     assertTrue(served.contains("-    <password>[redacted]</password>\n"), served);
@@ -308,6 +308,9 @@ class McpRedactorTest {
           jdbc:oracle:thin:scott/s3cr3t@//db:1521/sales               | jdbc:oracle:thin:[redacted]@//db:1521/sales
           jdbc:oracle:thin:scott/"s3 @/cr3t"@db:1521:sales              | jdbc:oracle:thin:[redacted]@db:1521:sales
           host=db user=me password=s3 cr3t                            | host=db user=me password=[redacted]
+          Module required username="me" password="s3;cr3t" debug="N"; | Module required username="me" password=[redacted] debug="N";
+          host=db password='s3 cr3t' user=me                          | host=db password=[redacted] user=me
+          host=db password="s3;cr3t                                   | host=db password=[redacted]
           mongodb+srv://me:s3cr3t@cluster.example.com/?retryWrites=true | mongodb+srv://[redacted]@cluster.example.com/?retryWrites=true
           https://ghp_s3cr3t@github.com/acme/repo                     | https://[redacted]@github.com/acme/repo
           Authorization: Bearer s3cr3t-token                          | Authorization: Bearer [redacted]
@@ -332,6 +335,8 @@ class McpRedactorTest {
         "https://api.example.com:8443/users/me@example.com?page=1",
         "https://api.example.com:${PORT}/users/me@example.com",
         "jdbc:postgresql://db/sales?password=&ssl=true",
+        "Module required username=\"me\" password=\"${DB_PASSWORD}\" token='';",
+        "SELECT name FROM orders WHERE key='17'",
         "Authorization: Bearer ${TOKEN}",
         "sales@example.com, key performance indicators = 3",
         "Basic connection to the warehouse",

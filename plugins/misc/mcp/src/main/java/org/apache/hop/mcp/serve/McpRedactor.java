@@ -58,7 +58,8 @@ import org.apache.hop.mcp.store.HarvestNode;
  *   <li>A password encoded by Hop, such as {@code Encrypted 2be98afc86aa7f2e4cb79ce10df90acde}, is
  *       redacted wherever it appears.
  *   <li>In the XML of a pipeline or workflow, the text of an element whose name matches a pattern,
- *       such as {@code <password>}, is redacted.
+ *       such as {@code <password>}, is redacted. So is a value next to the name of a secret, such
+ *       as the default value of a parameter {@code DB_PASSWORD}, see {@link McpNamedValues}.
  *   <li>In the JSON of a metadata object, the text value of a key that matches a pattern, or that
  *       its type marks as a secret, is redacted, unless it only refers to variables, such as {@code
  *       ${DB_PASSWORD}}: a variable name is no secret, and the person who reviews a proposal needs
@@ -131,12 +132,16 @@ public final class McpRedactor {
   private static final Pattern ORACLE_USER_INFO =
       Pattern.compile("(?i)(?<=jdbc:oracle:(?:thin|oci8?|kprb):)([^/@\\r\\n]*)(/[^\\r\\n]*)@");
 
-  /** The name of a value, as in the query of a URL or the options of a JDBC URL. */
+  /**
+   * The name of a value, as in the query of a URL or the options of a JDBC URL, but not in SQL such
+   * as {@code WHERE key='17'}.
+   */
   private static final Pattern VALUE_NAME =
-      Pattern.compile("(?<![\\w.%\\[\\]-])([\\w.%\\[\\]-]++)=");
+      Pattern.compile("(?<![\\w.%\\[\\]-])(?!(?i:key)=[\"'])([\\w.%\\[\\]-]++)=");
 
-  /** The value that goes with it, which can have spaces, or a {@code ;} between braces. */
-  private static final Pattern VALUE = Pattern.compile("\\{[^{}]*}|[^&;\"'\\r\\n]*");
+  /** The value that goes with it, which can have spaces, or a {@code ;} in quotes or braces. */
+  private static final Pattern VALUE =
+      Pattern.compile("\"[^\"\\r\\n]*\"?|'[^'\\r\\n]*'?|\\{[^{}]*}|[^&;\"'\\r\\n]*");
 
   /**
    * What an authorization header sends: {@code Bearer} and a token, or {@code Basic} and Base64
@@ -147,6 +152,9 @@ public final class McpRedactor {
           "((?i:\\bBearer)\\s+|(?i:\\bBasic)\\s+(?=[a-zA-Z]+[A-Z0-9+/=]))[\\w.~+/=-]{8,}");
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
+
+  private final McpNamedValues namedValues =
+      new McpNamedValues(this::isSecretName, this::redactCredentials);
 
   private final List<Pattern> patterns;
   private final Pattern encodedPassword;
@@ -195,13 +203,16 @@ public final class McpRedactor {
   }
 
   /**
-   * The XML of a pipeline or workflow, or a diff of one, as it may be served: the text of each
-   * element whose name matches a pattern is redacted, and encoded passwords are.
+   * The XML of a pipeline or workflow as it may be served: the text of each element whose name
+   * matches a pattern is redacted, a value next to the name of a secret is, and encoded passwords
+   * are.
    */
   public String redactXml(String xml) {
-    if (xml == null) {
-      return null;
-    }
+    return xml == null ? null : redactElements(namedValues.redact(xml));
+  }
+
+  /** XML, or a line of it, without the texts of elements that match a pattern. */
+  private String redactElements(String xml) {
     Matcher matcher = ELEMENT.matcher(xml);
     StringBuilder redacted = new StringBuilder();
     while (matcher.find()) {
@@ -224,9 +235,15 @@ public final class McpRedactor {
    * #redactXml(String)} does. An added line that only differs from a removed line of the same
    * change in redacted text shows {@link #REDACTED_CHANGED}, so that a changed secret doesn't look
    * unchanged.
+   *
+   * @param file the file after the change, which has names that the diff doesn't
    */
-  public String redactDiff(String diff) {
-    return redactDiff(diff, (line, text) -> redactXml(text));
+  public String redactDiff(String diff, String file) {
+    if (diff == null) {
+      return null;
+    }
+    Map<Integer, String> redacted = namedValues.redact(diff.lines().toList(), file);
+    return redactDiff(diff, (line, text) -> redactElements(redacted.getOrDefault(line, text)));
   }
 
   /** A unified diff of the JSON of a metadata object, redacted as {@link #redactJson(String)}. */
@@ -527,7 +544,8 @@ public final class McpRedactor {
         continue;
       }
       value.region(name.end(), text.length());
-      if (value.lookingAt() && !value.group().isEmpty() && !isOnlyVariables(value.group())) {
+      String secret = value.lookingAt() ? StringUtils.strip(value.group(), "\"'") : "";
+      if (!secret.isEmpty() && !isOnlyVariables(secret)) {
         redacted.append(text, done, name.end()).append(REDACTED);
         done = value.end();
       }

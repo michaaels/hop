@@ -1075,6 +1075,9 @@ A harvest stores no values, and the server redacts what it serves on top of that
 * A property or description whose name or value matches a pattern is replaced by `[redacted]`.
 * A password encoded by Hop, such as `Encrypted 2be98afc86aa7f2e4cb79ce10df90acde`, is replaced wherever it appears, with or without patterns.
 * In the diff and file of a proposal, in the XML `get_transform` and `get_action` return and in the diffs of `compare_files`, the text of an XML element whose name matches a pattern, such as `<password>`, is replaced by `[redacted]`.
+So is a value next to the name of a secret, unless it only refers to variables: the default value of a parameter `DB_PASSWORD`, or the value of a variable, a constant, an HTTP header or a driver option with such a name.
+A name is that of a secret when it matches a pattern or is known as one, such as `Authorization` or `apiKey`.
+An argument that a Shell action hides in its log is replaced too, and so are the credentials in other values, such as in `--password=[redacted]`.
 Proposals, `get_transform`, `get_action` and `compare_files` do serve the other settings of pipelines and workflows, such as SQL; leave *Propose tools* off when an MCP client may not see those.
 * In the JSON of a metadata object, in its proposals and in what `get_metadata_object` returns, a text is replaced by `[redacted]` when its key matches a pattern, or when its type marks it as a password or Hop GUI hides it, such as `apiKey` or `passphrase`.
 So is one with the name of a secret: an option of a driver, such as `PWD`, or a value in a list of names and values, such as that of a variable `DB_PASSWORD` in a run configuration.
@@ -1147,6 +1150,6 @@ Install only plugins you trust.
 ==== What redaction covers
 
 See <<_redaction>> for how secrets are left out.
-Redaction goes by names, by Hop's encoded passwords and, in metadata objects, by what their type marks as a password or Hop GUI hides: a secret anywhere else is served, such as a password in a description or in a SQL literal, or in a URL in a transform.
+Redaction goes by names, by Hop's encoded passwords and, in metadata objects, by what their type marks as a password or Hop GUI hides: a secret anywhere else is served, such as a password in a description or in a SQL literal, or in the URL of a transform.
 A log can hold any data a pipeline writes to it: a value in there that is no known secret is served.
 Results and errors of the tools that return project text go through the same redaction.

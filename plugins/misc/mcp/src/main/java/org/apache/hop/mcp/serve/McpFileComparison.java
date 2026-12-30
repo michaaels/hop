@@ -271,7 +271,7 @@ final class McpFileComparison {
   /** A unified diff, without the lines that name the files. */
   private String diff(String before, String after) {
     String diff = McpProposeTools.diff("", false, before, after);
-    return redactor.redactDiff(diff.substring(diff.indexOf("@@")));
+    return redactor.redactDiff(diff.substring(diff.indexOf("@@")), after);
   }
 
   private Definition read(String xml) throws HopException {

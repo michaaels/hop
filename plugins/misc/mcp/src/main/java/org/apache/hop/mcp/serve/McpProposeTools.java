@@ -673,7 +673,7 @@ public final class McpProposeTools {
         result.put("file", redactor.redactJson(proposal.content(), secretKeys));
       }
     } else {
-      result.put("diff", redactor.redactDiff(proposal.diff()));
+      result.put("diff", redactor.redactDiff(proposal.diff(), proposal.content()));
       if (withFile) {
         result.put("file", redactor.redactXml(proposal.content()));
       }

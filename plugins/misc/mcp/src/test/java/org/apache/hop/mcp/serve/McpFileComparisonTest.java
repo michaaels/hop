@@ -230,6 +230,20 @@ class McpFileComparisonTest {
   }
 
   @Test
+  void theSecretOfAParameterIsRedacted() throws Exception {
+    PipelineMeta pipeline = pipeline("load");
+    pipeline.addParameterDefinition("DB_PASSWORD", SECRET, null);
+    PipelineMeta other = pipeline("load");
+    other.addParameterDefinition("DB_PASSWORD", SECRET + "2", null);
+
+    String diff = compare(pipeline, other).path("settings").asText();
+
+    assertFalse(diff.contains(SECRET), diff);
+    assertTrue(diff.contains("<default_value>[redacted]</default_value>"), diff);
+    assertTrue(diff.contains("<default_value>[redacted, changed]</default_value>"), diff);
+  }
+
+  @Test
   void oneTransformIsComparedByItself() throws Exception {
     PipelineMeta other = pipeline("b");
     read(other).setSql("SELECT 1 -- " + "x".repeat(McpFileComparison.MAX_DIFFS));
