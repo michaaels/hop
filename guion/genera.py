@@ -100,7 +100,11 @@ REPO=apache/hop
 export CUENTA=michaaels
 
 if ! command -v gh >/dev/null; then
-  echo "Falta GitHub CLI. Instálalo con:  sudo dnf install gh"
+  if [ -n "${TERMUX_VERSION:-}" ]; then
+    echo "Falta GitHub CLI. Instálalo con:  pkg install gh git"
+  else
+    echo "Falta GitHub CLI. Instálalo con:  sudo dnf install gh"
+  fi
   exit 1
 fi
 if ! gh auth status --hostname github.com >/dev/null 2>&1; then
