@@ -62,6 +62,7 @@ import org.apache.hop.core.extension.HopExtensionPoint;
 import org.apache.hop.core.gui.AreaOwner;
 import org.apache.hop.core.gui.AreaOwner.AreaType;
 import org.apache.hop.core.gui.BasePainter;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.CanvasSvgRenderResult;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.HopLineShape;
@@ -1390,6 +1391,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
       if (selectionRegion.isEmpty()) {
         singleClick = true;
         singleClickType = SingleClickType.Pipeline;
+        outsideChanges = CanvasChanges.NONE;
         // End lasso immediately: otherwise mouseMove keeps resizing the rectangle after mouseup
         // until the deferred context dialog runs.
         selectionRegion = null;
@@ -5138,6 +5140,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
                 BaseMessages.getString(PKG, "HopGuiPipelineGraph.PipelineSource.TooltipSuffix"));
           }
           appendCopyCompletionTip(tip, iconTransformMeta);
+          appendOutsideChangeTip(tip, iconTransformMeta.getName());
           break;
         case TRANSFORM_OUTPUT_DATA:
           RowBuffer rowBuffer = (RowBuffer) areaOwner.getOwner();
@@ -5453,6 +5456,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
     context.outputHopRowsMap = outputHopRowsMap;
     context.drawingBorderAroundName = propsUi.isBorderDrawnAroundCanvasNames();
     context.showingDescriptions = propsUi.isShowingCanvasDescriptions();
+    context.changes = outsideChanges;
     context.mouseOverName = mouseOverName;
     context.mouseOverNoteLink = mouseOverNoteLink;
     context.stateMap = stateMap;
@@ -5530,6 +5534,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
       pipelinePainter.setShowingNavigationView(!PropsUi.getInstance().isHideViewportEnabled());
       pipelinePainter.setShowOriginBoundary(PropsUi.getInstance().isInfiniteCanvasMoveEnabled());
       pipelinePainter.setShowingDescriptions(PropsUi.getInstance().isShowingCanvasDescriptions());
+      pipelinePainter.setChanges(outsideChanges);
       pipelinePainter.setShowingSelectedTransformMetrics(
           PropsUi.getInstance().isShowingMetricsAboveRunningTransforms());
 
@@ -8307,9 +8312,12 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
 
   @Override
   public void reload() {
+    CanvasChanges.Parts before = CanvasChanges.partsOf(pipelineMeta);
     try {
       fileGuard.remember(getFilename(), variables);
       pipelineMeta.loadXml(getFilename(), hopGui.getMetadataProvider(), hopGui.getVariables());
+      outsideChanges =
+          outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(pipelineMeta)));
     } catch (HopXmlException | HopMissingPluginsException e) {
       LogChannel.GENERAL.logError("Error reloading pipeline xml file", e);
     }

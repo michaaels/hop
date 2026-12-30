@@ -28,20 +28,28 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.hop.base.AbstractMeta;
 import org.apache.hop.core.exception.HopException;
+import org.apache.hop.core.gui.CanvasChanges;
+import org.apache.hop.core.gui.CanvasChanges.Change;
+import org.apache.hop.core.gui.Point;
 import org.apache.hop.core.variables.Variables;
 import org.apache.hop.i18n.BaseMessages;
 import org.apache.hop.metadata.serializer.memory.MemoryMetadataProvider;
 import org.apache.hop.pipeline.PipelineMeta;
+import org.apache.hop.pipeline.transform.TransformMeta;
+import org.apache.hop.pipeline.transforms.dummy.DummyMeta;
 import org.apache.hop.ui.core.dialog.MessageBox;
 import org.apache.hop.ui.hopgui.HopGui;
 import org.apache.hop.ui.hopgui.HopGuiEnvironment;
 import org.apache.hop.ui.hopgui.file.pipeline.HopGuiPipelineGraph;
 import org.apache.hop.ui.hopgui.file.pipeline.HopPipelineFileType;
 import org.apache.hop.ui.hopgui.file.shared.FileChangeGuard;
+import org.apache.hop.ui.hopgui.file.shared.HopGuiAbstractGraph;
 import org.apache.hop.ui.hopgui.file.workflow.HopGuiWorkflowGraph;
 import org.apache.hop.ui.hopgui.file.workflow.HopWorkflowFileType;
 import org.apache.hop.ui.hopgui.perspective.explorer.ExplorerPerspective;
 import org.apache.hop.workflow.WorkflowMeta;
+import org.apache.hop.workflow.action.ActionMeta;
+import org.apache.hop.workflow.actions.dummy.ActionDummy;
 import org.eclipse.swt.layout.FormLayout;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Layout;
@@ -69,6 +77,11 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
       }
 
       @Override
+      void add(AbstractMeta meta, String name) {
+        ((PipelineMeta) meta).addTransform(new TransformMeta(name, new DummyMeta()));
+      }
+
+      @Override
       IHopFileTypeHandler open(Shell shell, String filename) throws HopException {
         return new HopGuiPipelineGraph(
             shell,
@@ -84,6 +97,11 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
       @Override
       AbstractMeta create() {
         return new WorkflowMeta();
+      }
+
+      @Override
+      void add(AbstractMeta meta, String name) {
+        ((WorkflowMeta) meta).addAction(new ActionMeta(new ActionDummy(name)));
       }
 
       @Override
@@ -109,6 +127,9 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
     }
 
     abstract AbstractMeta create();
+
+    /** Add a transform or an action. */
+    abstract void add(AbstractMeta meta, String name);
 
     abstract IHopFileTypeHandler open(Shell shell, String filename) throws HopException;
   }
@@ -200,6 +221,30 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
         });
   }
 
+  @ParameterizedTest
+  @EnumSource
+  void whatSomethingElseChangedIsMarkedUntilAClickOnTheEmptyCanvas(Kind kind) {
+    onTab(
+        kind,
+        (bot, tab, file) -> {
+          HopGuiAbstractGraph graph = (HopGuiAbstractGraph) tab;
+          assertTrue(onUi(() -> graph.getOutsideChanges().isEmpty()));
+          write(kind, file, "theirs", "Load");
+          assertEquals(Change.ADDED, onUi(() -> reload(tab).of("Load")));
+          write(kind, file, "theirs", "Load", "Mail");
+          assertEquals(Change.ADDED, onUi(() -> reload(tab).of("Mail")));
+          assertEquals(Change.ADDED, onUi(() -> graph.getOutsideChanges().of("Load")), "still");
+
+          clickAndCatchDialogs(bot, graph.getCanvas(), 1, new Point(500, 400), 1, 0);
+          assertTrue(onUi(() -> graph.getOutsideChanges().isEmpty()));
+        });
+  }
+
+  private static CanvasChanges reload(IHopFileTypeHandler tab) {
+    tab.reload();
+    return ((HopGuiAbstractGraph) tab).getOutsideChanges();
+  }
+
   /** Opens a file in a tab and changes its description there. */
   private void onTab(Kind kind, TabTest test) {
     AtomicReference<IHopFileTypeHandler> tab = new AtomicReference<>();
@@ -253,10 +298,14 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
         .click();
   }
 
-  private static void write(Kind kind, Path file, String description) throws Exception {
+  private static void write(Kind kind, Path file, String description, String... parts)
+      throws Exception {
     AbstractMeta meta = kind.create();
     meta.setName("load");
     meta.setDescription(description);
+    for (String part : parts) {
+      kind.add(meta, part);
+    }
     Files.writeString(file, meta.getXml(new Variables()));
   }
 

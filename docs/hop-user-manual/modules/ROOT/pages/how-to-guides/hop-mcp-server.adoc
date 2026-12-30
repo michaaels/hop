@@ -219,6 +219,9 @@ The assistant reads the object with `get_metadata_object` and proposes the chang
 It never sees the passwords of an object, and a change keeps them as they are.
 See xref:hop-tools/hop-mcp.adoc#_changing_a_metadata_object[Changing a metadata object].
 
+To see in Hop GUI what the assistant changes, turn on *Reload file if changed on filesystem* in the xref:hop-gui/perspective-configuration.adoc[configuration perspective] and open the pipeline or workflow.
+Hop GUI then shows an applied proposal within a second or two, and marks on the canvas what is new and what has other settings.
+
 A proposal is only applied when the file hasn't changed since the proposal was made.
 Proposals are kept in memory for an hour by default, and are gone when the client stops the server.
 See xref:hop-tools/hop-mcp.adoc#_proposals[Proposals] and xref:hop-tools/hop-mcp.adoc#_applying_a_proposal[Applying a proposal].
