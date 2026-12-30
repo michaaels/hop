@@ -150,7 +150,7 @@ class McpRedactorTest {
         """
             .formatted(Encr.PASSWORD_ENCRYPTED_PREFIX + Encr.encryptPassword("hunter2"));
 
-    String served = DEFAULT.redactDiff(diff);
+    String served = DEFAULT.redactDiff(diff, "");
 
     assertTrue(served.startsWith("--- a/load.hpl\n+++ b/load.hpl\n@@ -1,6 +1,7 @@\n"), served);
     assertTrue(served.contains("-    <password>[redacted]</password>\n"), served);

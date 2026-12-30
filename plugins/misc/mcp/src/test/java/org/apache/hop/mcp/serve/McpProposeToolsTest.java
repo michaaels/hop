@@ -317,6 +317,27 @@ class McpProposeToolsTest {
   }
 
   @Test
+  void theSecretOfAParameterIsRedacted() throws Exception {
+    PipelineMeta pipelineMeta = new PipelineMeta();
+    pipelineMeta.setName("parameters");
+    pipelineMeta.addParameterDefinition("DB_PASSWORD", "hunter2", "Of the warehouse");
+    pipelineMeta.addParameterDefinition("DB_HOST", "db", null);
+    Files.writeString(home.resolve("parameters.hpl"), pipelineMeta.getXml(new Variables()));
+
+    Map<String, Object> result =
+        tools.proposePipelineChange(arguments("parameters.hpl", addDummy("out")));
+
+    String id = (String) result.get("id");
+    String file = (String) tools.getProposal(Map.of("id", id)).get("file");
+    assertFalse(file.contains("hunter2"), file);
+    assertTrue(file.contains("<name>DB_PASSWORD</name>"), file);
+    assertTrue(file.contains("<default_value>[redacted]</default_value>"), file);
+    assertTrue(file.contains("<default_value>db</default_value>"), file);
+    // What is kept is what will be written
+    assertTrue(proposals.get(id).content().contains("<default_value>hunter2</default_value>"));
+  }
+
+  @Test
   void findingsTellWhatIsNew() throws Exception {
     Map<String, Object> result =
         tools.proposePipelineChange(

@@ -79,7 +79,16 @@ public final class CredentialRedactor {
 
   /** Parts of a normalized name that make it a credential. */
   private static final String[] SENSITIVE_PARTS = {
-    "authoriz", "token", "secret", "passw", "pwd", "credential", "signature", "sessionid"
+    "authoriz",
+    "token",
+    "secret",
+    "passw",
+    "passphrase",
+    "pwd",
+    "credential",
+    "signature",
+    "sessionid",
+    "accountkey"
   };
 
   /** Endings of a normalized name that make it a credential. */

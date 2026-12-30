@@ -34,7 +34,8 @@ import sys
 import threading
 
 TIMEOUT = 120
-# The last one is a password the propose run gives as a value, which the server refuses
+# The last one is what the propose run gives as the value of a password, which the server refuses in
+# a metadata object and hides in a transform
 SECRETS = ["ItSup3rS3cretPassword", "ItVar1ableS3cretValue", "ItPr0posedS3cretValue"]
 READ_TOOLS = ["list_nodes", "get_node", "search_nodes", "get_component_schema", "get_metadata_schema",
               "validate_file"]
@@ -228,6 +229,17 @@ def propose(client, tools):
     diff = "" if error else replaced["diff"]
     check(not error and "<name>only</name>" in diff and "<name>batch</name>" not in diff,
           "configure_transform replaces the whole list: %s" % (replaced if error else diff))
+    # The name of a constant says whether its value is a secret
+    secret = [{"name": "api_token", "type": "String", "nullif": SECRETS[2]},
+              {"name": "api_url", "type": "String", "nullif": "https://api.example.com"}]
+    error, hidden = client.call("propose_pipeline_change", {
+        "path": path,
+        "edits": [{"op": "add_transform", "name": "Constants", "pluginId": "Constant", "x": 500,
+                   "y": 200, "properties": {"fields": secret}}]})
+    diff = "" if error else hidden["diff"]
+    check(not error and SECRETS[2] not in diff and "<nullif>[redacted]</nullif>" in diff
+          and "<nullif>https://api.example.com</nullif>" in diff,
+          "the value of a constant with the name of a secret is hidden: %s" % diff)
     error, message = client.call("propose_pipeline_change", {
         "path": path,
         "edits": [{"op": "add_transform", "name": "Constants", "pluginId": "Constant", "x": 500,
