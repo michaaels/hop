@@ -140,7 +140,8 @@ public final class McpStdioServer {
               + " data and other systems: call it only for one the person asked for or agreed to;"
               + " stop_execution stops it. get_execution_rows gives sample rows of a run, when its"
               + " run configuration keeps some. verify_file checks one with the databases and other"
-              + " systems it uses, and test_connection tests a connection.");
+              + " systems it uses, and test_connection tests a connection. list_tables and get_table"
+              + " tell which tables and columns a database has: look there rather than guess.");
     }
     if (offers(tools, McpManageTools.CREATE_PROJECT)) {
       instructions.append(

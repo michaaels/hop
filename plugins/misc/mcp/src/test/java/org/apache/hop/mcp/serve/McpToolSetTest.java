@@ -229,7 +229,9 @@ class McpToolSetTest {
             McpRunTools.STOP_EXECUTION,
             McpExecutionTools.GET_EXECUTION_ROWS,
             McpCheckTools.VERIFY_FILE,
-            McpCheckTools.TEST_CONNECTION),
+            McpCheckTools.TEST_CONNECTION,
+            McpDatabaseTools.LIST_TABLES,
+            McpDatabaseTools.GET_TABLE),
         names(toolSet.tools(server.getJsonMapper())));
     toolSet.close();
     // Without anything to stop too

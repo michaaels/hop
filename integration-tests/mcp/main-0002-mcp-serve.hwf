@@ -74,7 +74,7 @@ limitations under the License.
 # configuration without any scope offers no tools, that get_node tells whether a file changed or is
 # gone since the harvest, that the read tools tell how a pipeline ran and the propose tools give its
 # log, that the run tools start and stop a pipeline and a workflow, here and on a Hop server, verify a
-# file and test a connection, and that the server ends when the client closes stdin, along with what
+# file, test a connection and look at a database, and that the server ends when the client closes stdin, along with what
 # it still runs.
 #
 # Note on ${} below: Hop resolves its own variables in this script before running it, so only Hop

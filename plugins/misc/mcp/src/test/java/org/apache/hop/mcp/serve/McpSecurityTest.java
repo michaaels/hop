@@ -34,6 +34,9 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.Date;
 import java.util.EnumSet;
@@ -450,6 +453,18 @@ class McpSecurityTest {
         Map.of("environment", "sales-dev", "otherEnvironment", "sales-dev"));
     calls.put(McpManageTools.LIST_PLUGINS, Map.of());
     calls.put(McpManageTools.INSTALL_PLUGIN, Map.of("plugin", "hop-tech-parquet"));
+    Path database = tempDir.resolve("orders.db");
+    metadataProvider
+        .getSerializer(DatabaseMeta.class)
+        .save(
+            new DatabaseMeta(
+                "orders", "SQLITE", "Native", null, database.toString(), null, null, SECRET));
+    try (Connection jdbc = DriverManager.getConnection("jdbc:sqlite:" + database);
+        Statement statement = jdbc.createStatement()) {
+      statement.execute("CREATE TABLE IF NOT EXISTS orders (id INTEGER)");
+    }
+    calls.put(McpDatabaseTools.LIST_TABLES, Map.of("connection", "orders"));
+    calls.put(McpDatabaseTools.GET_TABLE, Map.of("connection", "orders", "table", "orders"));
     return calls;
   }
 

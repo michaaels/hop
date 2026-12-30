@@ -20,8 +20,6 @@ package org.apache.hop.mcp.serve;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import java.sql.DatabaseMetaData;
-import java.sql.SQLException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -29,24 +27,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.hop.core.ICheckResult;
 import org.apache.hop.core.ICheckResultSource;
 import org.apache.hop.core.IProgressMonitor;
 import org.apache.hop.core.database.Database;
 import org.apache.hop.core.database.DatabaseMeta;
-import org.apache.hop.core.encryption.Encr;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.failure.FailureCategory;
-import org.apache.hop.core.failure.FailureClassifier;
 import org.apache.hop.core.logging.ILogChannel;
 import org.apache.hop.core.logging.LoggingObjectType;
 import org.apache.hop.core.logging.SimpleLoggingObject;
@@ -57,7 +48,6 @@ import org.apache.hop.core.variables.Variables;
 import org.apache.hop.core.vfs.HopVfs;
 import org.apache.hop.execution.ExecutionInfoLocation;
 import org.apache.hop.execution.IExecutionInfoLocation;
-import org.apache.hop.metadata.api.IHopMetadata;
 import org.apache.hop.metadata.api.IHopMetadataProvider;
 import org.apache.hop.pipeline.PipelineMeta;
 import org.apache.hop.pipeline.transform.TransformMeta;
@@ -74,22 +64,12 @@ import org.apache.hop.www.RemoteHopServer;
  * <p>Both reach other systems, and a transform or action can run code that it holds to check it,
  * such as a script. So they work on what is in the project, and not on a proposal. What they answer
  * with quotes settings, such as the name of a table or a server.
- *
- * <p>What they call can hang, as on a server that doesn't answer. It gets a thread of its own, and
- * the call doesn't wait for it for long.
  */
 final class McpCheckTools {
   static final String VERIFY_FILE = "verify_file";
   static final String TEST_CONNECTION = "test_connection";
 
-  /** How long a call waits. Hop gives a database 30 seconds to connect. */
-  static final Duration WAIT = Duration.ofSeconds(45);
-
-  /** The most that are checked at the same time, together with what hangs. */
-  static final int MAX_AT_ONCE = 4;
-
   static final int MAX_FINDINGS = 200;
-  private static final int MAX_MESSAGE_CHARACTERS = 2_000;
 
   private static final String PATH = "path";
   private static final String TYPE = "type";
@@ -99,12 +79,8 @@ final class McpCheckTools {
   private static final String NOTE = "note";
   private static final String OK = "ok";
 
-  private static final String DATABASE = "rdbms";
   private static final String SERVER = "server";
   private static final String LOCATION = "execution-info-location";
-
-  /** How the client for a Hop server says that the server refuses the user name or password. */
-  private static final Pattern LOGIN_REFUSED = Pattern.compile("HTTP Status 40[13]\\b");
 
   private final String projectHome;
   private final Pattern excludedFiles;
@@ -112,18 +88,17 @@ final class McpCheckTools {
   private final IHopMetadataProvider metadataProvider;
   private final McpRedactor redactor;
   private final ILogChannel log;
-  private final Duration wait;
-  private final Semaphore atOnce = new Semaphore(MAX_AT_ONCE);
+  private final McpConnections connections;
 
   /**
    * @param projectHome the home folder of the active project
    * @param excludedFiles the files, relative to the project home, that can't be verified; null for
    *     none
    * @param variables the variables of the active project
-   * @param metadataProvider the metadata of the active project, with its connections
+   * @param metadataProvider the metadata of the active project
    * @param redactor what keeps secrets out
    * @param log where everything that is verified or tested is logged
-   * @param wait how long a call waits
+   * @param connections the connections of the active project
    */
   McpCheckTools(
       String projectHome,
@@ -132,14 +107,14 @@ final class McpCheckTools {
       IHopMetadataProvider metadataProvider,
       McpRedactor redactor,
       ILogChannel log,
-      Duration wait) {
+      McpConnections connections) {
     this.projectHome = projectHome;
     this.excludedFiles = excludedFiles;
     this.variables = variables;
     this.metadataProvider = metadataProvider;
     this.redactor = redactor;
     this.log = log;
-    this.wait = wait;
+    this.connections = connections;
   }
 
   /**
@@ -160,7 +135,7 @@ final class McpCheckTools {
                 + " nothing: use that first. Returns the number of errors and warnings, and each"
                 + " finding with its severity, the transform or action it is about (part) and a"
                 + " message. 'complete' is false when it took more than "
-                + wait.toSeconds()
+                + connections.waitSeconds()
                 + " seconds: a note says what it was busy with then.",
             """
             {"type": "object",
@@ -216,7 +191,7 @@ final class McpCheckTools {
     Progress progress = new Progress();
     String note = null;
     try {
-      call(
+      connections.call(
           () -> {
             checked.check().run(remarks, progress);
             return null;
@@ -230,10 +205,10 @@ final class McpCheckTools {
                   ? "The check of " + checked.parts().get(done)
                   : "The last of the checks")
               + " didn't end within "
-              + wait.toSeconds()
+              + connections.waitSeconds()
               + " seconds: what comes after it isn't checked";
     } catch (ExecutionException e) {
-      note = "The checks stopped halfway: " + reason(e.getCause());
+      note = "The checks stopped halfway: " + McpConnections.reason(e.getCause());
       log.logError("Unable to verify '" + file.path() + "'", e.getCause());
     }
     List<ICheckResult> found;
@@ -304,7 +279,7 @@ final class McpCheckTools {
         if (part != null) {
           finding.put("part", redactor.redactXml(part));
         }
-        finding.put(MESSAGE, served(remark.getText(), secrets));
+        finding.put(MESSAGE, connections.served(remark.getText(), secrets));
         findings.add(finding);
       }
     }
@@ -318,7 +293,7 @@ final class McpCheckTools {
       result.put("more", true);
     }
     if (note != null) {
-      result.put(NOTE, served(note, secrets));
+      result.put(NOTE, connections.served(note, secrets));
     }
     return result;
   }
@@ -349,28 +324,32 @@ final class McpCheckTools {
   Map<String, Object> testConnection(Map<String, Object> arguments, String owner)
       throws HopException {
     String type =
-        StringUtils.defaultIfBlank(Objects.toString(arguments.get(TYPE), null), DATABASE).trim();
+        StringUtils.defaultIfBlank(
+                Objects.toString(arguments.get(TYPE), null), McpConnections.DATABASE)
+            .trim();
     String name = McpTools.text(arguments, NAME).trim();
-    Set<String> secrets = redactor.secretValues(variables);
+    Set<String> secrets;
     Test test;
     switch (type) {
-      case DATABASE -> {
-        DatabaseMeta database = connection(DatabaseMeta.class, type, name);
-        addSecret(secrets, database.getPassword());
+      case McpConnections.DATABASE -> {
+        DatabaseMeta database = connections.load(DatabaseMeta.class, type, name);
+        secrets = connections.secrets(database.getPassword());
         test = () -> testDatabase(database);
       }
       case SERVER -> {
-        HopServerMeta server = connection(HopServerMeta.class, type, name);
-        addSecret(secrets, server.getPassword());
+        HopServerMeta server = connections.load(HopServerMeta.class, type, name);
+        secrets = connections.secrets(server.getPassword());
         test = () -> testServer(server);
       }
       case LOCATION -> {
-        ExecutionInfoLocation location = connection(ExecutionInfoLocation.class, type, name);
+        ExecutionInfoLocation location = connections.load(ExecutionInfoLocation.class, type, name);
+        secrets = connections.secrets(null);
         test = () -> testLocation(location);
       }
       default ->
           throw new IllegalArgumentException(
-              "'type' has to be one of: " + String.join(", ", DATABASE, SERVER, LOCATION));
+              "'type' has to be one of: "
+                  + String.join(", ", McpConnections.DATABASE, SERVER, LOCATION));
     }
     log.logBasic("Testing " + type + " '" + name + "'" + by(owner));
 
@@ -378,46 +357,21 @@ final class McpCheckTools {
     result.put(TYPE, type);
     result.put(NAME, name);
     try {
-      Map<String, Object> details = call(test::run);
+      Map<String, Object> details = connections.call(test::run);
       result.put(OK, true);
       result.putAll(details);
     } catch (TimeoutException e) {
       result.put(OK, false);
       result.put(CATEGORY, FailureCategory.CONNECTIVITY.name());
-      result.put(MESSAGE, "It didn't answer within " + wait.toSeconds() + " seconds");
+      result.put(MESSAGE, "It didn't answer within " + connections.waitSeconds() + " seconds");
     } catch (ExecutionException e) {
       Throwable failure = e.getCause();
       result.put(OK, false);
-      result.put(CATEGORY, category(failure).name());
-      result.put(MESSAGE, served(reason(failure), secrets));
+      result.put(CATEGORY, McpConnections.category(failure).name());
+      result.put(MESSAGE, connections.served(McpConnections.reason(failure), secrets));
       log.logError("Tested " + type + " '" + name + "'" + by(owner), failure);
     }
     return result;
-  }
-
-  private <T extends IHopMetadata> T connection(Class<T> metadataClass, String type, String name)
-      throws HopException {
-    List<String> names = metadataProvider.getSerializer(metadataClass).listObjectNames();
-    if (!names.contains(name)) {
-      throw new IllegalArgumentException(
-          "The project has no "
-              + type
-              + " '"
-              + name
-              + "'"
-              + (names.isEmpty()
-                  ? ""
-                  : ", only: " + String.join(", ", names.stream().sorted().toList())));
-    }
-    return metadataProvider.getSerializer(metadataClass).load(name);
-  }
-
-  /** The password of a connection isn't in a variable when it is saved with the connection. */
-  private void addSecret(Set<String> secrets, String password) {
-    String value = Encr.decryptPasswordOptionallyEncrypted(variables.resolve(password));
-    if (StringUtils.isNotBlank(value)) {
-      secrets.add(value);
-    }
   }
 
   private Map<String, Object> testDatabase(DatabaseMeta meta) throws Exception {
@@ -446,71 +400,6 @@ final class McpCheckTools {
       location.close();
     }
     return Map.of();
-  }
-
-  /** Call something in a thread of its own. When it takes too long, it is asked to give up. */
-  private <T> T call(Callable<T> call) throws HopException, TimeoutException, ExecutionException {
-    if (!atOnce.tryAcquire()) {
-      throw new IllegalArgumentException(
-          "Nothing was checked: this server is busy with "
-              + MAX_AT_ONCE
-              + " other checks, the most it can do at the same time. Try again later");
-    }
-    FutureTask<T> task = new FutureTask<>(call);
-    Thread thread =
-        new Thread(
-            () -> {
-              try {
-                task.run();
-              } finally {
-                atOnce.release();
-              }
-            },
-            "mcp-check");
-    thread.setDaemon(true);
-    thread.start();
-    try {
-      return task.get(wait.toNanos(), TimeUnit.NANOSECONDS);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      task.cancel(true);
-      throw new HopException("The check was interrupted: this server is ending", e);
-    } catch (TimeoutException e) {
-      thread.interrupt();
-      throw e;
-    }
-  }
-
-  private static FailureCategory category(Throwable failure) {
-    return LOGIN_REFUSED.matcher(ExceptionUtils.getStackTrace(failure)).find()
-        ? FailureCategory.AUTHENTICATION
-        : FailureClassifier.classify(failure);
-  }
-
-  /**
-   * What went wrong, without the exceptions around it: what the database answered, and what is
-   * below that, or else what everything started with.
-   */
-  private static String reason(Throwable failure) {
-    Throwable root = Objects.requireNonNullElse(ExceptionUtils.getRootCause(failure), failure);
-    int sql = ExceptionUtils.indexOfType(failure, SQLException.class);
-    Throwable answer = sql < 0 ? root : ExceptionUtils.getThrowables(failure)[sql];
-    String message = message(answer);
-    return answer == root
-        ? message
-        : message + " " + root.getClass().getSimpleName() + ": " + message(root);
-  }
-
-  private static String message(Throwable failure) {
-    String message =
-        failure instanceof HopException hop ? hop.getSuperMessage() : failure.getMessage();
-    return StringUtils.isBlank(message) ? failure.getClass().getSimpleName() : message.trim();
-  }
-
-  private String served(String text, Set<String> secrets) {
-    return StringUtils.abbreviate(
-        redactor.redactLog(StringUtils.defaultString(text).trim(), secrets),
-        MAX_MESSAGE_CHARACTERS);
   }
 
   private static String by(String owner) {

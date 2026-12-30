@@ -184,14 +184,15 @@ class McpCheckToolsTest {
   }
 
   private McpCheckTools tools(Duration wait) {
+    McpRedactor redactor = new McpRedactor(McpConfiguration.DEFAULT_REDACT_PATTERNS);
     return new McpCheckTools(
         home.toString(),
         Pattern.compile("archive/.*"),
         variables,
         metadataProvider,
-        new McpRedactor(McpConfiguration.DEFAULT_REDACT_PATTERNS),
+        redactor,
         LogChannel.GENERAL,
-        wait);
+        new McpConnections(variables, metadataProvider, redactor, wait));
   }
 
   /** A pipeline of transforms in a row. */
@@ -315,7 +316,7 @@ class McpCheckToolsTest {
     http.start();
     server("silent", http.getAddress().getPort());
     McpCheckTools impatient = tools(SHORT_WAIT);
-    for (int i = 0; i < McpCheckTools.MAX_AT_ONCE; i++) {
+    for (int i = 0; i < McpConnections.MAX_AT_ONCE; i++) {
       JsonNode result = test(impatient, "server", "silent");
       assertFalse(result.path("ok").asBoolean());
       assertEquals("CONNECTIVITY", result.path("category").asText());

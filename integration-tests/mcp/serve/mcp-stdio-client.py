@@ -47,7 +47,8 @@ READ_TOOLS = ["list_nodes", "get_node", "search_nodes", "get_component_schema",
 PROPOSE_TOOLS = ["propose_pipeline_change", "propose_workflow_change", "propose_metadata_change",
                  "propose_metadata_object", "get_proposal", "list_proposals", "get_transform",
                  "get_action", "get_metadata_object", "compare_files", "get_execution_log"]
-RUN_TOOLS = ["start_execution", "stop_execution", "get_execution_rows", "verify_file", "test_connection"]
+RUN_TOOLS = ["start_execution", "stop_execution", "get_execution_rows", "verify_file", "test_connection",
+             "list_tables", "get_table"]
 # Of the Hop server in metadata/server/mcp-server.json
 SERVER_PORT = 18690
 MANAGE_TOOLS = ["list_projects", "create_project", "create_environment", "set_variables",
@@ -674,7 +675,22 @@ def run(client, tools):
     error, tested = client.call("test_connection", {"type": "execution-info-location", "name": "executions"})
     check(not error and tested["ok"] is True, "and that another one is fine: %s" % tested)
     error, message = client.call("test_connection", {"name": "lake"})
-    check(error and "only: warehouse" in message, "it tests what the project has: %s" % message)
+    check(error and "only: knowledge, warehouse" in message, "it tests what the project has: %s" % message)
+
+    # The knowledge store is a database with tables
+    error, listed = client.call("list_tables", {"connection": "knowledge", "search": "MCP_"})
+    names = [] if error else [table["name"] for table in listed["tables"]]
+    check("mcp_node" in names and "mcp_edge" in names and listed["found"] == len(names),
+          "list_tables lists the tables of a database: %s" % listed)
+    error, table = client.call("get_table", {"connection": "knowledge", "table": "MCP_NODE"})
+    columns = {} if error else {column["name"]: column for column in table["columns"]}
+    check(not error and table["name"] == "mcp_node" and columns.get("id", {}).get("hopType") == "String",
+          "get_table tells the columns of one: %s" % table)
+    error, message = client.call("get_table", {"connection": "knowledge", "table": "orders"})
+    check(error and "no table or view 'orders'" in message, "or that there is no such table: %s" % message)
+    error, message = client.call("list_tables", {"connection": "warehouse"})
+    check(error and "Unable to read the catalog of database 'warehouse' (" in message,
+          "a database that can't be reached has its reason: %s" % message)
 
     # Still running when the client leaves
     error, started = client.call("start_execution", {"path": "run/endless.hwf", **recorded})
