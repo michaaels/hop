@@ -11,4 +11,4 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
   - the proposal for Live Sync (5): how a person in Hop GUI and an agent can work on the same project.
 - `mcp-all` has all of them together, to try them out.
 - `publicar-en-apache-hop.sh` publishes what is ready. It finds out by itself what that is, shows only that, and asks one question. `guion/genera.py` writes it from the texts, and `guion/prueba.py` tests it with a simulated GitHub.
-- `resumen.md` lists the decisions behind them, in Spanish.
+- `resumen.md` lists the decisions behind them, in Spanish, and `pendiente.md` what is on hold.
