@@ -24,6 +24,7 @@ NOTA_PR = ("\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code
 
 TEMPORAL = tempfile.TemporaryDirectory()
 genera.RESPUESTAS = RESPUESTAS
+genera.CON_NOTA = RESPUESTAS
 genera.CON_NOTA_PR = ["10274", "10320"]
 GUION = Path(TEMPORAL.name) / "publicar.sh"
 GUION.write_text(genera.guion(), encoding="utf-8")
@@ -94,6 +95,10 @@ m = re.fullmatch(r"pulls/(\d+)", p)
 if m:
     x = next(x for x in st["pulls"] if x["number"] == int(m.group(1)))
     if metodo == "PATCH":
+        st["cambios"] = st.get("cambios", 0) + 1
+        json.dump(st, open(archivo, "w"))
+        if st["cambios"] == int(os.environ.get("GH_CORTE_CAMBIO", "0")):
+            sys.stderr.write("error connecting to api.github.com\n"); sys.exit(1)
         x["body"] = campos["body"]
         json.dump(st, open(archivo, "w"))
     sale(x)
@@ -270,6 +275,13 @@ vale(not any(NOTA_PR in x["body"] for x in st["pulls"]) and "¿Lo publico" not i
      "si solo quedan las descripciones, solo pregunta por ellas")
 r, st, _, _, _ = caso("", descripciones=(10274,))
 vale(sum(NOTA_PR in x["body"] for x in st["pulls"]) == 1, "sin respuesta no toca ninguna")
+
+r, st, _, c, _ = caso("s\n", entorno={"GH_CORTE_CAMBIO": "2"}, descripciones=(10274, 10320))
+vale(r.returncode != 0 and "Repite la misma orden" in r.stderr
+     and sum(NOTA_PR in x["body"] for x in st["pulls"]) == 1, "si se corta, dice que hay que repetir la orden")
+r, st = corre(c, "s\n")
+vale(r.returncode == 0 and "Repite" not in r.stderr and not any(NOTA_PR in x["body"] for x in st["pulls"]),
+     "y al repetirla quita las que faltaban")
 
 MANDAR = "mcp-manage-scope"
 r, st, prs, _, _ = caso(publicados=SUELTAS + (MANDAR,))

@@ -11,14 +11,13 @@ RAIZ = Path(__file__).resolve().parent.parent
 FIN = "FIN_DEL_TEXTO"
 
 # Los pull requests con una respuesta pendiente en textos/<número>.comment.md
-RESPUESTAS = ["10320", "10322", "10327", "10329", "10276", "10325"]
+RESPUESTAS = []
 
 # Los pull requests con un comentario al que hay que quitarle la nota de quién lo escribió
-CON_NOTA = ["10302", "10276", "10304", "10310", "10314", "10316", "10318"]
+CON_NOTA = []
 
 # Los pull requests que la llevan en la descripción
-CON_NOTA_PR = ["10274", "10276", "10300", "10302", "10304", "10306", "10308", "10310", "10312",
-               "10314", "10316", "10318", "10320", "10322", "10325", "10327", "10329"]
+CON_NOTA_PR = ["10327", "10329"]
 
 # entrega, rama, en qué se apoya (pull request, rama o nada), título del aviso si le falta, título
 # del pull request y qué es
@@ -155,7 +154,15 @@ if [ "$quien" != "$CUENTA" ]; then
 fi
 
 carpeta=$(mktemp -d)
-trap 'rm -rf "$carpeta"' EXIT
+al_salir() {
+  local estado=$?
+  rm -rf "$carpeta"
+  if [ "$estado" != 0 ]; then
+    echo >&2
+    echo "Se ha cortado a medias. Repite la misma orden: sigue por donde iba y no duplica nada." >&2
+  fi
+}
+trap al_salir EXIT
 @TEXTOS@
 # entrega|rama|en qué se apoya|título del aviso|título del pull request|qué es
 cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
