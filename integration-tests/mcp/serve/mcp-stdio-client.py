@@ -49,7 +49,8 @@ PROPOSE_TOOLS = ["propose_pipeline_change", "propose_workflow_change", "propose_
 RUN_TOOLS = ["start_execution", "stop_execution", "verify_file", "test_connection"]
 # Of the Hop server in metadata/server/mcp-server.json
 SERVER_PORT = 18690
-MANAGE_TOOLS = ["list_projects", "create_project", "create_environment", "set_variables", "list_plugins",
+MANAGE_TOOLS = ["list_projects", "create_project", "create_environment", "set_variables",
+                "compare_environments", "list_plugins",
                 "install_plugin"]
 APPLIED_CONNECTION = "mcp-applied-connection"
 
@@ -886,6 +887,18 @@ def manage(client, tools, folder):
           and values == {"WAREHOUSE_HOST": "10.0.0.8", "WAREHOUSE_PASSWORD": SECRETS[1]},
           "set_variables changes one and keeps the value of the other: %s" % changed)
 
+    # An environment that lacks what the other one has, and what its project has
+    error, created = client.call("create_environment", {
+        "project": "sales", "name": "sales-prod", "purpose": "Production",
+        "variables": [{"name": "WAREHOUSE_HOST", "value": "10.0.0.9"}, {"name": "PROXY"}]})
+    error, compared = client.call("compare_environments", {
+        "environment": "sales-dev", "otherEnvironment": "sales-prod"})
+    check(not error and compared.get("same") is False and compared.get("differs") == ["WAREHOUSE_HOST"]
+          and compared.get("onlyInOtherEnvironment") == ["PROXY"]
+          and compared.get("emptyInOtherEnvironment") == ["PROXY"]
+          and compared.get("notCompared") == ["WAREHOUSE_PASSWORD"] and "10.0.0" not in str(compared),
+          "compare_environments tells how their variables differ: %s" % compared)
+
     # Another Hop process, such as Hop GUI, adds a project while this server runs
     other = json.load(open(config, encoding="utf-8"))
     other["projectsConfig"]["projectConfigurations"].append(
@@ -909,7 +922,8 @@ def managed(client, tools, folder):
     check(tools == READ_TOOLS + MANAGE_TOOLS, "the new environment is served: %s" % tools)
     _, listed = client.call("list_projects", {})
     sales = next(p for p in listed["projects"] if p["name"] == "sales")
-    check([e["name"] for e in sales["environments"]] == ["sales-dev"] and sales["parent"] == "default",
+    check([e["name"] for e in sales["environments"]] == ["sales-dev", "sales-prod"]
+          and sales["parent"] == "default",
           "with its environment and its parent project: %s" % sales)
     # validate_file looks up the connection in the metadata of the project, which inherits it, and
     # the license header where HOP_LICENSE_HEADER_FILE of the parent project says

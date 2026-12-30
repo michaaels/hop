@@ -894,6 +894,28 @@
       "openWorldHint" : false
     }
   }, {
+    "name" : "compare_environments",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "environment" : {
+          "type" : "string",
+          "description" : "The one environment"
+        },
+        "otherEnvironment" : {
+          "type" : "string",
+          "description" : "The other environment"
+        }
+      },
+      "required" : [ "environment", "otherEnvironment" ]
+    },
+    "annotations" : {
+      "readOnlyHint" : true,
+      "destructiveHint" : false,
+      "idempotentHint" : true,
+      "openWorldHint" : false
+    }
+  }, {
     "name" : "list_plugins",
     "inputSchema" : {
       "type" : "object",

@@ -444,6 +444,9 @@ class McpSecurityTest {
             "sales-dev",
             "variables",
             List.of(Map.of("name", "DB_PASSWORD", "description", "Of the user etl"))));
+    calls.put(
+        McpManageTools.COMPARE_ENVIRONMENTS,
+        Map.of("environment", "sales-dev", "otherEnvironment", "sales-dev"));
     calls.put(McpManageTools.LIST_PLUGINS, Map.of());
     calls.put(McpManageTools.INSTALL_PLUGIN, Map.of("plugin", "hop-tech-parquet"));
     return calls;

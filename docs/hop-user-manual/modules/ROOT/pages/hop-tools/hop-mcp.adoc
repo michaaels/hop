@@ -234,13 +234,14 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Manage tools|`create_project`|Creates a project in the standard projects folder, with its variables.
 |Manage tools|`create_environment`|Creates an environment of a project, with its variables in a file next to the project folder.
 |Manage tools|`set_variables`|Sets, describes or removes variables of a project or of an environment.
+|Manage tools|`compare_environments`|Compares the variables of two environments: which one of them misses, which have another value and which have none.
 |Manage tools|`list_plugins`|Lists the plugins that the xref:hop-tools/hop-marketplace.adoc[marketplace] offers, and which are installed.
 |Manage tools|`install_plugin`|Installs one of those plugins.
 |===
 
 *Read tools* is on by default, *Propose tools*, *Apply tools*, *Run tools* and *Manage tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
-The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `get_execution_log`, `lint_file`, `list_projects` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
+The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `get_execution_log`, `lint_file`, `list_projects`, `compare_environments` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
 What `start_execution` starts can do anything Hop can.
 `verify_file` and `test_connection` run no pipeline or workflow, but reach the systems those use.
 
@@ -993,6 +994,26 @@ The values that variables have are never returned.
 
 Variables that set up Hop itself, `PROJECT_HOME` and those that start with `HOP_`, are left to a person.
 One of them names the file that Hop puts at the top of what it saves, for example.
+
+`compare_environments` tells what another environment misses, such as before a pipeline goes to production.
+For `sales-development` and `sales-production` it returns, for example:
+
+[source,json]
+----
+{
+  "environment": "sales-development",
+  "otherEnvironment": "sales-production",
+  "same": false,
+  "onlyInEnvironment": ["EXPORT_FOLDER"],
+  "differs": ["DB_HOST"],
+  "emptyInOtherEnvironment": ["DB_USER"],
+  "notCompared": ["DB_PASSWORD"]
+}
+----
+
+An environment also has the variables of its project and of the parent projects, unless it sets them itself.
+No value is returned, and `notCompared` names the secrets that both environments have a value for: whether that is the same one isn't told.
+`filesNotFound` names the files of an environment that aren't there.
 
 `create_project` and `create_environment` create what isn't there yet.
 A name that is taken, a folder that has files, and a file that exists are refused, and when something fails halfway, what the call made is removed.

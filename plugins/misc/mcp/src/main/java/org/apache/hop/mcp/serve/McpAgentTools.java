@@ -77,6 +77,7 @@ public final class McpAgentTools {
           McpManageTools.CREATE_PROJECT,
           McpManageTools.CREATE_ENVIRONMENT,
           McpManageTools.SET_VARIABLES,
+          McpManageTools.COMPARE_ENVIRONMENTS,
           McpManageTools.LIST_PLUGINS,
           McpManageTools.INSTALL_PLUGIN);
 
