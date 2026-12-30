@@ -107,17 +107,6 @@ public final class McpApplyTools {
     tools.add(
         McpTools.projectSpecification(
             jsonMapper,
-            REJECT_PROPOSAL,
-            "Reject a proposal, such as one the person turned down: the server forgets it and"
-                + " writes nothing.",
-            ID_SCHEMA,
-            McpTools.KEEPS_STATE,
-            null,
-            proposeTools.redactor(),
-            this::rejectProposal));
-    tools.add(
-        McpTools.projectSpecification(
-            jsonMapper,
             UNDO_PROPOSAL,
             "Undo a proposal that was applied: put its file back as it was before, or remove the"
                 + " file when the proposal created it. Call it only when the person asks for it. It"
@@ -129,6 +118,17 @@ public final class McpApplyTools {
             null,
             proposeTools.redactor(),
             this::undoProposal));
+    tools.add(
+        McpTools.projectSpecification(
+            jsonMapper,
+            REJECT_PROPOSAL,
+            "Reject a proposal, such as one the person turned down: the server forgets it and"
+                + " writes nothing.",
+            ID_SCHEMA,
+            McpTools.KEEPS_STATE,
+            null,
+            proposeTools.redactor(),
+            this::rejectProposal));
     return tools;
   }
 
