@@ -353,6 +353,7 @@ class McpSecurityTest {
     calls.put(McpExecutionTools.LIST_EXECUTIONS, Map.of());
     calls.put(McpExecutionTools.GET_EXECUTION, Map.of("id", EXECUTION_ID, "children", true));
     calls.put(McpExecutionTools.GET_EXECUTION_LOG, Map.of("id", EXECUTION_ID));
+    calls.put(McpExecutionTools.GET_EXECUTION_ROWS, Map.of("id", EXECUTION_ID));
     calls.put(McpFileTools.GET_TRANSFORM, Map.of("path", "load.hpl", "name", "read"));
     calls.put(McpFileTools.GET_ACTION, Map.of("path", "main.hwf", "name", "Nothing"));
     calls.put(

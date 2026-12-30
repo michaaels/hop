@@ -62,9 +62,14 @@ import org.apache.hop.core.failure.FailurePhase;
 import org.apache.hop.core.failure.FailureRun;
 import org.apache.hop.core.logging.LogLevel;
 import org.apache.hop.core.plugins.TransformPluginType;
+import org.apache.hop.core.row.IRowMeta;
+import org.apache.hop.core.row.RowBuffer;
+import org.apache.hop.core.row.RowMetaBuilder;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.core.variables.Variables;
 import org.apache.hop.execution.Execution;
+import org.apache.hop.execution.ExecutionDataBuilder;
+import org.apache.hop.execution.ExecutionDataSetMeta;
 import org.apache.hop.execution.ExecutionInfoLocation;
 import org.apache.hop.execution.ExecutionListing;
 import org.apache.hop.execution.ExecutionState;
@@ -1180,6 +1185,181 @@ class McpExecutionToolsTest {
     assertTrue(log.path("log").asText().contains("SELECT * FROM orders"), log.toString());
     assertFalse(log.toString().contains(SECRET), log.toString());
     assertNull(log.get("note"));
+  }
+
+  /** What a sampler keeps of a transform. */
+  private static ExecutionDataBuilder sample(
+      Execution pipeline, String owner, String transform, RowBuffer rows) {
+    String key = "FirstOutput/" + transform + ".0";
+    return ExecutionDataBuilder.of()
+        .withExecutionType(ExecutionType.Transform)
+        .withParentId(pipeline.getId())
+        .withOwnerId(owner)
+        .withFinished(true)
+        .addDataSets(Map.of(key, rows))
+        .addSetMeta(
+            Map.of(
+                key,
+                new ExecutionDataSetMeta(
+                    key, "channel", transform, "0", "First rows of " + transform + ".0")));
+  }
+
+  private static RowBuffer rows(IRowMeta fields, Object[]... rows) {
+    return new RowBuffer(fields, new ArrayList<>(List.of(rows)));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void theSampleRowsOfAPipelineAreReturned(Location kind) throws Exception {
+    variables.setVariable("API_TOKEN", "t0k3n-0f-the-api");
+    IRowMeta fields =
+        new RowMetaBuilder()
+            .addInteger("id")
+            .addString("name")
+            .addNumber("amount")
+            .addBoolean("paid")
+            .addString("password")
+            .addInteger("key")
+            .addString("text")
+            .build();
+    String url = "https://loader:" + SECRET + "@db/sales?token=t0k3n-0f-the-api";
+    RowBuffer read =
+        rows(
+            fields,
+            new Object[] {1L, "Ann", 12.5, true, SECRET, 7L, url},
+            new Object[] {2L, null, null, false, null, 8L, "y".repeat(1500)});
+    Execution pipeline = pipeline("orders", 0);
+    record(
+        "local",
+        kind.in(tempDir.resolve("executions")),
+        location -> {
+          record(location, pipeline, finished(pipeline));
+          location.registerData(
+              sample(pipeline, ExecutionDataBuilder.ALL_TRANSFORMS, "Read orders", read)
+                  .addDataSet("none", rows(fields))
+                  .addSetMeta(
+                      "none",
+                      new ExecutionDataSetMeta("none", "c", "Write", "0", "First rows of Write.0"))
+                  .build());
+        });
+    String id = pipeline.getId();
+
+    JsonNode overview = json(tools().getExecutionRows(Map.of("id", id)));
+    assertEquals(
+        json(
+            Map.of(
+                "transforms",
+                List.of(
+                    Map.of(
+                        "name",
+                        "Read orders",
+                        "samples",
+                        List.of(Map.of("description", "First rows of Read orders.0", "total", 2))),
+                    Map.of(
+                        "name",
+                        "Write",
+                        "samples",
+                        List.of(Map.of("description", "First rows of Write.0", "total", 0)))))),
+        json(Map.of("transforms", overview.path("transforms"))));
+    assertFalse(overview.toString().contains("Ann"), overview.toString());
+
+    JsonNode result =
+        json(tools().getExecutionRows(Map.of("id", id, "transform", " read ORDERS ")));
+    assertEquals("Read orders", result.path("transform").asText());
+    JsonNode sample = result.path("samples").get(0);
+    assertEquals(2, sample.path("total").asInt());
+    assertEquals(
+        List.of("id", "name", "amount", "paid", "password", "key", "text"),
+        texts(sample.path("fields"), "name"));
+    assertEquals("Integer", sample.path("fields").get(0).path("type").asText());
+    assertEquals(
+        JSON.readTree(
+            "[1, \"Ann\", 12.5, true, \"[redacted]\", 7,"
+                + " \"https://********@db/sales?token=********\"]"),
+        sample.path("rows").get(0));
+    JsonNode second = sample.path("rows").get(1);
+    assertTrue(second.get(1).isNull() && second.get(2).isNull() && second.get(4).isNull());
+    assertEquals("y".repeat(1000) + " [cut off]", second.get(6).asText());
+    assertFalse(result.toString().contains(SECRET), result.toString());
+
+    result =
+        json(tools().getExecutionRows(Map.of("id", id, "transform", "Read orders", "limit", 1)));
+    assertEquals(1, result.at("/samples/0/rows").size());
+    assertEquals(2, result.at("/samples/0/total").asInt());
+    assertEquals(
+        "There are no rows of a transform 'Sort' in this execution, but of: Read orders, Write",
+        refused(() -> tools().getExecutionRows(Map.of("id", id, "transform", "Sort"))));
+  }
+
+  @Test
+  void samplesThatAnEngineKeepsPerTransformAreFoundToo() throws Exception {
+    IRowMeta fields = new RowMetaBuilder().addInteger("id").build();
+    Execution pipeline = pipeline("orders", 0);
+    record(
+        "local",
+        Location.CACHING.in(tempDir.resolve("executions")),
+        location -> {
+          record(location, pipeline, finished(pipeline));
+          for (String name : List.of("Read", "Write")) {
+            location.registerData(
+                sample(pipeline, name + "-id", name, rows(fields, new Object[] {1L})).build());
+          }
+        });
+
+    JsonNode result = json(tools().getExecutionRows(Map.of("id", pipeline.getId())));
+    assertEquals(List.of("Read", "Write"), texts(result.path("transforms"), "name"));
+  }
+
+  @Test
+  void theRowsAreCutToWhatFits() throws Exception {
+    IRowMeta fields = new RowMetaBuilder().addString("text").build();
+    Object[][] many = new Object[McpExecutionTools.MAX_ROWS + 50][];
+    Arrays.fill(many, new Object[] {"x".repeat(McpSampleRows.MAX_VALUE_CHARACTERS)});
+    Execution pipeline = pipeline("orders", 0);
+    record(
+        "local",
+        Location.FILES.in(tempDir.resolve("executions")),
+        location -> {
+          record(location, pipeline, finished(pipeline));
+          location.registerData(
+              sample(pipeline, ExecutionDataBuilder.ALL_TRANSFORMS, "Read", rows(fields, many))
+                  .build());
+        });
+
+    JsonNode sample =
+        json(tools()
+                .getExecutionRows(
+                    Map.of("id", pipeline.getId(), "transform", "Read", "limit", 5000)))
+            .at("/samples/0");
+    assertEquals(many.length, sample.path("total").asInt());
+    assertEquals(
+        McpSampleRows.MAX_CHARACTERS / McpSampleRows.MAX_VALUE_CHARACTERS,
+        sample.path("rows").size());
+  }
+
+  @Test
+  void anExecutionWithoutRowsSaysWhy() throws Exception {
+    Execution pipeline = pipeline("orders", 0);
+    Execution workflow =
+        execution(ExecutionType.Workflow, "main", home.resolve("main.hwf").toString(), 0);
+    record(
+        "local",
+        Location.FILES.in(tempDir.resolve("executions")),
+        location -> {
+          record(location, pipeline, finished(pipeline));
+          record(location, workflow, finished(workflow));
+        });
+
+    JsonNode result = json(tools().getExecutionRows(Map.of("id", pipeline.getId())));
+    assertEquals(0, result.path("transforms").size());
+    assertTrue(result.path("note").asText().contains("execution data profile"), result.toString());
+    assertTrue(
+        refused(() -> tools().getExecutionRows(Map.of("id", workflow.getId())))
+            .contains("is one of a workflow, which has no rows"));
+    // As its log, those of an excluded file aren't served
+    assertTrue(
+        refused(() -> tools("load/.*").getExecutionRows(Map.of("id", pipeline.getId())))
+            .contains("excludes"));
   }
 
   @Test

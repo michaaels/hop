@@ -1,0 +1,11 @@
+{
+  "name": "first-rows",
+  "description": "Keeps the first rows of each transform, for get_execution_rows",
+  "sampler": [
+    {
+      "FirstRowsExecutionDataSampler": {
+        "sampleSize": "100"
+      }
+    }
+  ]
+}

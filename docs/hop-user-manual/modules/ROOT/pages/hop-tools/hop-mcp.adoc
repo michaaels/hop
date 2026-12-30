@@ -205,11 +205,12 @@ What the server offers depends on the scopes the MCP configuration allows.
 |Apply tools|`reject_proposal`|Drops a proposal by id, without writing anything.
 |Run tools|`start_execution`|Starts a pipeline or workflow of the project and returns the id of the execution. See <<_starting_and_stopping_executions>>.
 |Run tools|`stop_execution`|Stops an execution the caller started.
+|Run tools|`get_execution_rows`|Returns sample rows of what the transforms of a pipeline wrote. See <<_sample_rows_of_an_execution>>.
 |===
 
 *Read tools* is on by default, *Propose tools*, *Apply tools* and *Run tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
-The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_execution_log` and `lint_file` are read-only; `apply_proposal` is the only tool that writes to the project itself.
+The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_execution_log`, `get_execution_rows` and `lint_file` are read-only; `apply_proposal` is the only tool that writes to the project itself.
 What `start_execution` starts can do anything Hop can.
 
 === Tools of other plugins
@@ -457,6 +458,38 @@ Hop logs who started and stopped what.
 Excluded files can't be started.
 A workflow that is started can still start one that is excluded: what a file does is up to the file.
 
+=== Sample rows of an execution
+
+`get_execution_rows` shows the data itself: rows that a transform wrote, to see where it goes wrong.
+Hop keeps such rows when the pipeline run configuration names an xref:metadata-types/execution-data-profile.adoc[execution data profile], for example one that samples the first and the last rows of each transform.
+They are kept with the execution, in the execution information location, so the rows of an earlier execution can be read as well, also of one that ran on a Hop server.
+
+With only the `id` of the execution, it lists the transforms and how many rows their samples hold.
+With a `transform`, it returns the rows, for example:
+
+[source,json]
+----
+{
+  "location": "local-audit",
+  "id": "25919e44-c83d-49d6-8da8-eed20fca941e",
+  "name": "load-orders",
+  "transform": "Read orders",
+  "samples": [
+    {
+      "description": "First rows of Read orders.0",
+      "total": 100,
+      "fields": [{"name": "id", "type": "Integer"}, {"name": "country", "type": "String"}],
+      "rows": [[1, "BE"], [2, null]]
+    }
+  ]
+}
+----
+
+A sample gives 20 rows by default, and up to 200 with `limit`; `total` says how many it holds.
+Texts are cut after 1,000 characters, and all rows of a call after 100,000.
+A value in a field whose name matches one of the *Redact patterns*, or is that of a secret such as `api_key`, comes back as `[redacted]`, and credentials in a text are replaced, see <<_redaction>>.
+Any other value is served: these are the data of your pipelines.
+
 === Property keys of a plugin
 
 `get_component_schema` takes the `kind`, `transform` or `action`, and the `pluginId` of a plugin of the Hop installation, such as `TableInput`.
@@ -657,6 +690,7 @@ What each scope gives:
 * *Run tools*: whatever the pipelines and workflows of the project do, on this machine and with the variables of the project, passwords included: write data, run SQL, scripts and programs, and reach other systems.
 With *Propose tools* and *Apply tools* on as well, the client can write what it runs.
 That gives it the same access as someone who works in Hop GUI on this machine, also to secrets that no tool shows.
+The rows that Hop kept of an execution are shown as well, also of one that someone else ran.
 
 The files of the project are named by a path relative to the project home.
 A path that starts with `/`, holds `:`, `${` or a segment that starts with `.` (such as `..` or a hidden folder), or matches *Excluded files*, is refused by every tool, as is the name of a new metadata object that would leave its folder.

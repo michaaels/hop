@@ -14,5 +14,6 @@
   "configurationVariables": [],
   "name": "recorded",
   "description": "Runs pipelines locally and records their executions, for the tools that read them",
-  "executionInfoLocationName": "executions"
+  "executionInfoLocationName": "executions",
+  "dataProfile": "first-rows"
 }

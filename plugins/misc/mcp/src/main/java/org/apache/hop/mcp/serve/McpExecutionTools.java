@@ -68,22 +68,26 @@ import org.apache.hop.metadata.api.IHopMetadataProvider;
 /**
  * The tools that say how the pipelines and workflows of the active project ran, from what Hop
  * recorded in the execution information locations of the project: list_executions and get_execution
- * of the {@code read} scope, and get_execution_log of the {@code propose} scope. They run nothing
- * and change nothing that was recorded.
+ * of the {@code read} scope, get_execution_log of the {@code propose} scope, and get_execution_rows
+ * of the {@code run} scope. They run nothing and change nothing that was recorded.
  *
  * <p>The read tools serve names, times, states and row counts, and the kind of a failure. Its
  * message and the log can quote settings and data, such as SQL or a URL. The read tools never serve
- * those, so get_execution_log is a propose tool, as get_transform and get_action are.
+ * those, so get_execution_log is a propose tool, as get_transform and get_action are. Sample rows
+ * are the data itself, which whoever may run a pipeline gets at anyway.
  */
 public final class McpExecutionTools {
   public static final String LIST_EXECUTIONS = "list_executions";
   public static final String GET_EXECUTION = "get_execution";
   public static final String GET_EXECUTION_LOG = "get_execution_log";
+  public static final String GET_EXECUTION_ROWS = "get_execution_rows";
 
   static final int DEFAULT_LIST_LIMIT = 50;
   static final int MAX_LIST_LIMIT = 200;
   static final int DEFAULT_LOG_LINES = 200;
   static final int MAX_LOG_LINES = 2000;
+  static final int DEFAULT_ROWS = 20;
+  static final int MAX_ROWS = 200;
 
   /** The most characters of a log that one call returns. */
   static final int MAX_LOG_CHARACTERS = 100_000;
@@ -117,6 +121,7 @@ public final class McpExecutionTools {
   private static final String LIMIT = "limit";
   private static final String OFFSET = "offset";
   private static final String CHILDREN = "children";
+  private static final String TRANSFORM = "transform";
   private static final String FAILURE = "failure";
   private static final String STARTED_AT = "startedAt";
   private static final String PARENT_ID = "parentId";
@@ -256,6 +261,33 @@ public final class McpExecutionTools {
         """
             .formatted(LOCATION_DESCRIPTION, MAX_LOG_LINES, DEFAULT_LOG_LINES),
         this::getExecutionLog);
+  }
+
+  /** The tool of the run scope. */
+  public SyncToolSpecification rowsSpecification(McpJsonMapper jsonMapper) {
+    return specification(
+        jsonMapper,
+        GET_EXECUTION_ROWS,
+        "Get sample rows of one execution of a pipeline: those that the execution data profile of"
+            + " its run configuration kept of what each transform wrote, such as the first ones."
+            + " Without 'transform', it lists the transforms that have samples. With it, it gives"
+            + " their fields and rows, a row as the list of its values: look there for where the"
+            + " data goes wrong. 'total' says how many rows a sample holds. This is real data: call"
+            + " it only when the person asks for it or agreed to it. A value in a field with the"
+            + " name of a secret shows as [redacted].",
+        """
+        {"type": "object",
+         "properties": {
+           "id": {"type": "string", "description": "The id of the execution"},
+           "location": {"type": "string", "description": "%s"},
+           "transform": {"type": "string",
+             "description": "The name of the transform whose rows to return"},
+           "limit": {"type": "integer", "minimum": 1, "maximum": %d,
+             "description": "The most rows of each sample to return, %d by default"}},
+         "required": ["id"]}
+        """
+            .formatted(LOCATION_DESCRIPTION, MAX_ROWS, DEFAULT_ROWS),
+        this::getExecutionRows);
   }
 
   private SyncToolSpecification specification(
@@ -419,6 +451,56 @@ public final class McpExecutionTools {
                     + READ_LOG_CHARACTERS
                     + " characters of a log: the end of this one is missing");
           }
+          return result;
+        });
+  }
+
+  Map<String, Object> getExecutionRows(Map<String, Object> arguments) throws HopException {
+    String id = executionId(arguments);
+    Object transform = arguments.get(TRANSFORM);
+    int limit = Math.clamp(McpTools.integer(arguments, LIMIT, DEFAULT_ROWS), 1, MAX_ROWS);
+    String locationName = locationName(arguments);
+    return read(
+        locationName,
+        location -> {
+          Execution execution = servedExecution(location, locationName, id);
+          if (execution.getExecutionType() != ExecutionType.Pipeline) {
+            throw new RefusedException(
+                "Execution '"
+                    + id
+                    + "' is one of a workflow, which has no rows: get_execution with 'children'"
+                    + " gives the pipelines it started");
+          }
+          McpSampleRows samples = McpSampleRows.read(location, id);
+          Map<String, Object> result = new LinkedHashMap<>();
+          result.put(LOCATION, locationName);
+          result.put(ID, id);
+          putText(result, NAME, execution.getName());
+          if (samples.transforms().isEmpty()) {
+            result.put(
+                NOTE,
+                "Hop kept no rows of this execution. It does when the pipeline run configuration"
+                    + " names an execution data profile with a sampler, such as the first rows");
+          }
+          if (transform == null || StringUtils.isBlank(transform.toString())) {
+            result.put("transforms", samples.overview());
+            return result;
+          }
+          String name =
+              samples.transforms().stream()
+                  .filter(transform.toString().trim()::equalsIgnoreCase)
+                  .findFirst()
+                  .orElseThrow(
+                      () ->
+                          new RefusedException(
+                              "There are no rows of a transform '"
+                                  + transform
+                                  + "' in this execution, but of: "
+                                  + String.join(", ", samples.transforms())));
+          Set<String> secrets = secretValues();
+          result.put(TRANSFORM, name);
+          result.put(
+              "samples", samples.rows(name, limit, redactor, text -> redactLog(text, secrets)));
           return result;
         });
   }

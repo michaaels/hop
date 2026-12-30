@@ -220,7 +220,10 @@ class McpToolSetTest {
     McpToolSet toolSet = project(Set.of(McpScope.RUN)).build();
     assertEquals(Set.of(McpScope.RUN), toolSet.getScopes());
     assertEquals(
-        List.of(McpRunTools.START_EXECUTION, McpRunTools.STOP_EXECUTION),
+        List.of(
+            McpRunTools.START_EXECUTION,
+            McpRunTools.STOP_EXECUTION,
+            McpExecutionTools.GET_EXECUTION_ROWS),
         names(toolSet.tools(server.getJsonMapper())));
     toolSet.close();
     // Without anything to stop too

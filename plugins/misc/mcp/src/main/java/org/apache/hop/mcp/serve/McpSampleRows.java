@@ -1,0 +1,209 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.apache.hop.mcp.serve;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import org.apache.hop.core.exception.HopException;
+import org.apache.hop.core.row.IRowMeta;
+import org.apache.hop.core.row.IValueMeta;
+import org.apache.hop.core.row.RowBuffer;
+import org.apache.hop.core.util.CredentialRedactor;
+import org.apache.hop.execution.ExecutionData;
+import org.apache.hop.execution.ExecutionDataBuilder;
+import org.apache.hop.execution.ExecutionDataSetMeta;
+import org.apache.hop.execution.ExecutionType;
+import org.apache.hop.execution.IExecutionInfoLocation;
+
+/**
+ * The rows that the execution data profile of a run configuration kept of what each transform of a
+ * pipeline wrote, such as the first ones.
+ */
+final class McpSampleRows {
+  /** The most characters of rows that are given of one transform. */
+  static final int MAX_CHARACTERS = 100_000;
+
+  /** The most characters of one value: the rest of a longer one is cut off. */
+  static final int MAX_VALUE_CHARACTERS = 1_000;
+
+  /**
+   * A set of rows.
+   *
+   * @param about which transform wrote them, and which of its rows they are
+   * @param rows the rows, with their fields
+   */
+  private record Sample(ExecutionDataSetMeta about, RowBuffer rows) {}
+
+  /** The samples of each transform, by its name. */
+  private final Map<String, List<Sample>> samples;
+
+  private McpSampleRows(Map<String, List<Sample>> samples) {
+    this.samples = samples;
+  }
+
+  /**
+   * Read the samples of an execution.
+   *
+   * @param location where it is recorded
+   * @param id the id of the execution, which is one of a pipeline
+   */
+  static McpSampleRows read(IExecutionInfoLocation location, String id) throws HopException {
+    // The local engine keeps the samples of all transforms together, others those of each one
+    List<ExecutionData> parts = new ArrayList<>();
+    add(parts, location.getExecutionData(id, ExecutionDataBuilder.ALL_TRANSFORMS));
+    if (parts.isEmpty()) {
+      add(parts, location.getExecutionData(id, null));
+    }
+    List<String> transforms =
+        parts.isEmpty() ? location.findChildIds(ExecutionType.Pipeline, id) : null;
+    if (transforms != null) {
+      for (String transform : transforms.stream().limit(McpExecutionTools.MAX_PARTS).toList()) {
+        add(parts, location.getExecutionData(id, transform));
+      }
+    }
+    Map<String, Sample> byKey = new TreeMap<>();
+    for (ExecutionData part : parts) {
+      part.getDataSets()
+          .forEach(
+              (key, rows) -> {
+                ExecutionDataSetMeta about = part.getSetMetaData().get(key);
+                if (about != null && about.getName() != null) {
+                  byKey.put(key, new Sample(about, rows));
+                }
+              });
+    }
+    return new McpSampleRows(
+        byKey.values().stream()
+            .collect(
+                Collectors.groupingBy(
+                    sample -> sample.about().getName(), TreeMap::new, Collectors.toList())));
+  }
+
+  private static void add(List<ExecutionData> parts, ExecutionData part) {
+    if (part != null && !part.getDataSets().isEmpty()) {
+      parts.add(part);
+    }
+  }
+
+  /** The transforms there are samples of, by name. */
+  List<String> transforms() {
+    return List.copyOf(samples.keySet());
+  }
+
+  /** What there is of each transform, without the rows. */
+  List<Map<String, Object>> overview() {
+    List<Map<String, Object>> transforms = new ArrayList<>();
+    samples.forEach(
+        (name, ofTransform) -> {
+          Map<String, Object> transform = new LinkedHashMap<>();
+          transform.put("name", name);
+          transform.put("samples", ofTransform.stream().map(McpSampleRows::about).toList());
+          transforms.add(transform);
+        });
+    return transforms;
+  }
+
+  private static Map<String, Object> about(Sample sample) {
+    Map<String, Object> about = new LinkedHashMap<>();
+    about.put("description", sample.about().getDescription());
+    about.put("total", sample.rows().size());
+    return about;
+  }
+
+  /**
+   * The samples of a transform with their rows, as far as they fit.
+   *
+   * @param transform its name, one of {@link #transforms()}
+   * @param limit the most rows of each sample
+   * @param redactor what tells the fields that hold a secret
+   * @param redactText takes the secrets out of a text
+   */
+  List<Map<String, Object>> rows(
+      String transform, int limit, McpRedactor redactor, UnaryOperator<String> redactText)
+      throws HopException {
+    List<Map<String, Object>> served = new ArrayList<>();
+    int characters = 0;
+    for (Sample sample : samples.get(transform)) {
+      Map<String, Object> result = about(sample);
+      IRowMeta fields = sample.rows().getRowMeta();
+      List<Map<String, Object>> names = new ArrayList<>();
+      List<List<Object>> rows = new ArrayList<>();
+      if (fields != null) {
+        for (IValueMeta field : fields.getValueMetaList()) {
+          Map<String, Object> named = new LinkedHashMap<>();
+          named.put("name", field.getName());
+          named.put("type", field.getTypeDesc());
+          names.add(named);
+        }
+        List<Object[]> buffer = List.copyOf(sample.rows().getBuffer());
+        for (Object[] row : buffer.subList(0, Math.min(limit, buffer.size()))) {
+          List<Object> values = new ArrayList<>();
+          for (int i = 0; i < fields.size(); i++) {
+            Object value = value(fields.getValueMeta(i), row[i], redactor, redactText);
+            characters += String.valueOf(value).length();
+            values.add(value);
+          }
+          if (characters > MAX_CHARACTERS) {
+            break;
+          }
+          rows.add(values);
+        }
+      }
+      result.put("fields", names);
+      result.put("rows", rows);
+      served.add(result);
+    }
+    return served;
+  }
+
+  /** A value as JSON has it: a number, true or false, null, or a text. */
+  private static Object value(
+      IValueMeta field, Object value, McpRedactor redactor, UnaryOperator<String> redactText)
+      throws HopException {
+    if (field.isNull(value)) {
+      return null;
+    }
+    if (holdsSecret(field.getName(), redactor)) {
+      return McpRedactor.REDACTED;
+    }
+    return switch (field.getType()) {
+      case IValueMeta.TYPE_INTEGER -> field.getInteger(value);
+      case IValueMeta.TYPE_NUMBER -> field.getNumber(value);
+      case IValueMeta.TYPE_BIGNUMBER -> field.getBigNumber(value);
+      case IValueMeta.TYPE_BOOLEAN -> field.getBoolean(value);
+      case IValueMeta.TYPE_BINARY -> "[" + field.getBinary(value).length + " bytes]";
+      default -> {
+        String text = redactText.apply(field.getString(value));
+        yield text.length() > MAX_VALUE_CHARACTERS
+            ? text.substring(0, MAX_VALUE_CHARACTERS) + " [cut off]"
+            : text;
+      }
+    };
+  }
+
+  /** Whether the name of a field says that it holds a secret. A key in data is hardly ever one. */
+  private static boolean holdsSecret(String name, McpRedactor redactor) {
+    return redactor.matches(name)
+        || (CredentialRedactor.isSensitiveName(name) && !"key".equalsIgnoreCase(name));
+  }
+}

@@ -63,7 +63,11 @@ class McpCallerRunToolsTest {
 
   @Test
   void aCallerWithANameGetsTheTools() throws HopException {
-    List<String> names = List.of(McpRunTools.START_EXECUTION, McpRunTools.STOP_EXECUTION);
+    List<String> names =
+        List.of(
+            McpRunTools.START_EXECUTION,
+            McpRunTools.STOP_EXECUTION,
+            McpExecutionTools.GET_EXECUTION_ROWS);
     McpCallerRunTools tools = callerTools();
     assertEquals(names, names(tools.definitions()));
     assertEquals(names, names(tools.forCaller(new McpCaller("alice", Set.of(McpScope.RUN)))));
