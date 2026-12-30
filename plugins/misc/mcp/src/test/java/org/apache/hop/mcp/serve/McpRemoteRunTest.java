@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -75,6 +76,7 @@ import org.apache.hop.workflow.engines.remote.RemoteWorkflowRunConfiguration;
 import org.apache.hop.www.HopServerConfig;
 import org.apache.hop.www.HopServerObjectEntry;
 import org.apache.hop.www.PipelineMap;
+import org.apache.hop.www.RemoteHopServer;
 import org.apache.hop.www.WebServer;
 import org.apache.hop.www.WorkflowMap;
 import org.junit.jupiter.api.AfterEach;
@@ -147,10 +149,7 @@ class McpRemoteRunTest {
         new JsonMetadataProvider(Encr.getEncoder(), home.resolve("metadata").toString(), variables);
     server("mini", port, "cluster");
     location(metadataProvider, "audit", audit("on-mini"));
-    RemoteExecutionInfoLocation behind = new RemoteExecutionInfoLocation();
-    behind.setServerName("mini");
-    behind.setLocationName("audit");
-    location(metadataProvider, "audit-of-mini", behind);
+    location(metadataProvider, "audit-of-mini", auditOf("mini"));
     location(metadataProvider, "elsewhere", audit("elsewhere"));
     local("recorded", "audit");
     remote("on-mini", "audit-of-mini", "mini", "recorded");
@@ -193,9 +192,19 @@ class McpRemoteRunTest {
   }
 
   private McpRunTools tools(Duration startWait) {
+    return tools(startWait, McpServerWait.ANSWER_WAIT);
+  }
+
+  private McpRunTools tools(Duration startWait, Duration answerWait) {
     McpRedactor redactor = new McpRedactor(McpConfiguration.DEFAULT_REDACT_PATTERNS);
     executions =
-        new McpExecutionTools(home.toString(), EXCLUDED, variables, metadataProvider, redactor);
+        new McpExecutionTools(
+            home.toString(),
+            EXCLUDED,
+            variables,
+            metadataProvider,
+            redactor,
+            new McpServerWait(variables, answerWait));
     return new McpRunTools(
         home.toString(),
         EXCLUDED,
@@ -217,6 +226,14 @@ class McpRemoteRunTest {
     CachingFileExecutionInfoLocation location = new CachingFileExecutionInfoLocation();
     location.setRootFolder(tempDir.resolve(folder).toString());
     location.setPersistenceDelay("200");
+    return location;
+  }
+
+  /** What a Hop server recorded, by asking that. */
+  private static IExecutionInfoLocation auditOf(String server) {
+    RemoteExecutionInfoLocation location = new RemoteExecutionInfoLocation();
+    location.setServerName(server);
+    location.setLocationName("audit");
     return location;
   }
 
@@ -431,6 +448,84 @@ class McpRemoteRunTest {
     assertEquals(false, stop(pipeline));
     assertEquals(false, stop(workflow));
     assertNothingRuns();
+  }
+
+  /** As behind a connection that is down: nothing comes back, not even a refusal. */
+  @Test
+  void aServerThatSaysNothingIsntWaitedForForLong() throws Exception {
+    tools.close();
+    tools = tools(McpRunTools.START_WAIT, Duration.ofMillis(500));
+    try (ServerSocket silent = new ServerSocket(0)) {
+      server("silent", silent.getLocalPort(), "cluster");
+      remote("on-silent", "audit-of-mini", "silent", "recorded");
+      for (String path : List.of("says.hpl", "endless.hwf")) {
+        assertEquals(
+            "Nothing was started: Hop server 'silent' doesn't answer",
+            refused(() -> start(path, "on-silent")));
+      }
+      location(metadataProvider, "audit-of-silent", auditOf("silent"));
+      Map<String, Object> arguments = Map.of("location", "audit-of-silent", "id", "some-id");
+      for (Executable read :
+          List.<Executable>of(
+              () -> executions.listExecutions(arguments),
+              () -> executions.getExecution(arguments),
+              () -> executions.getExecutionLog(arguments))) {
+        assertEquals(
+            "Unable to read execution information location 'audit-of-silent': Hop server 'silent'"
+                + " doesn't answer. What runs there can go on meanwhile. Try again later",
+            refused(read));
+      }
+    }
+  }
+
+  @Test
+  void whatIsSlowIsWaitedForAsLongAsTheServerAnswers() throws Exception {
+    McpServerWait wait = new McpServerWait(variables, Duration.ofMillis(200));
+    RemoteHopServer server =
+        new RemoteHopServer(metadataProvider.getSerializer(HopServerMeta.class).load("mini"));
+    assertEquals(
+        "read",
+        wait.read(
+            () -> server,
+            () -> {
+              TimeUnit.SECONDS.sleep(1);
+              return "read";
+            }));
+    assertEquals(
+        "Hop server 'mini' doesn't answer",
+        refused(
+            () ->
+                wait.ask(
+                    server,
+                    () -> {
+                      TimeUnit.SECONDS.sleep(1);
+                      return "too late";
+                    })));
+  }
+
+  /** The connections it took before stay without an answer. */
+  @Test
+  void aServerIsAskedAgainWhatItNeverAnswered() throws Exception {
+    tools.close();
+    tools = tools(McpRunTools.START_WAIT, Duration.ofSeconds(1));
+    JsonNode pipeline = start("endless.hpl", "on-mini");
+    JsonNode workflow = start("endless.hwf", "on-mini");
+    webServer.stop();
+    List<Socket> unanswered = new ArrayList<>();
+    try {
+      try (ServerSocket silent = new ServerSocket(port)) {
+        unanswered.add(silent.accept());
+        unanswered.add(silent.accept());
+      }
+      listen();
+      assertEquals(false, stop(pipeline));
+      assertEquals(false, stop(workflow));
+      assertNothingRuns();
+    } finally {
+      for (Socket socket : unanswered) {
+        socket.close();
+      }
+    }
   }
 
   @Test

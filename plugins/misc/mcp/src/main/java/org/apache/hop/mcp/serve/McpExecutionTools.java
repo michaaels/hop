@@ -65,6 +65,8 @@ import org.apache.hop.execution.remote.RemoteExecutionInfoLocation;
 import org.apache.hop.mcp.config.McpConfiguration;
 import org.apache.hop.mcp.harvest.McpHarvester;
 import org.apache.hop.metadata.api.IHopMetadataProvider;
+import org.apache.hop.server.HopServerMeta;
+import org.apache.hop.www.RemoteHopServer;
 
 /**
  * The tools that say how the pipelines and workflows of the active project ran, from what Hop
@@ -150,6 +152,7 @@ public final class McpExecutionTools {
   private final IVariables variables;
   private final IHopMetadataProvider metadataProvider;
   private final McpRedactor redactor;
+  private final McpServerWait serverWait;
 
   /** The files this server sent to a Hop server, by the id of the execution. */
   private final Map<String, String> sentFiles =
@@ -175,11 +178,35 @@ public final class McpExecutionTools {
       IVariables variables,
       IHopMetadataProvider metadataProvider,
       McpRedactor redactor) {
+    this(
+        projectHome,
+        excludedFiles,
+        variables,
+        metadataProvider,
+        redactor,
+        new McpServerWait(variables, McpServerWait.ANSWER_WAIT));
+  }
+
+  /**
+   * @param serverWait what waits for the Hop server of a Remote location
+   */
+  McpExecutionTools(
+      String projectHome,
+      Pattern excludedFiles,
+      IVariables variables,
+      IHopMetadataProvider metadataProvider,
+      McpRedactor redactor,
+      McpServerWait serverWait) {
     this.projectHome = projectHome;
     this.excludedFiles = excludedFiles;
     this.variables = variables;
     this.metadataProvider = metadataProvider;
     this.redactor = redactor;
+    this.serverWait = serverWait;
+  }
+
+  McpServerWait serverWait() {
+    return serverWait;
   }
 
   /**
@@ -560,6 +587,14 @@ public final class McpExecutionTools {
         return readOnce(locationName, action);
       } catch (RefusedException e) {
         throw e;
+      } catch (McpServerWait.SilentServerException e) {
+        String message =
+            "Unable to read execution information location '"
+                + locationName
+                + "': "
+                + e.getMessage();
+        LogChannel.GENERAL.logError(message);
+        throw new HopException(message + ". What runs there can go on meanwhile. Try again later");
       } catch (Exception e) {
         if (attempt < READ_ATTEMPTS
             && (ExceptionUtils.indexOfType(e, JsonProcessingException.class) >= 0
@@ -605,10 +640,21 @@ public final class McpExecutionTools {
               .getExecutionInfoLocation()
               .clone();
       location.initialize(variables, metadataProvider);
+      if (location instanceof RemoteExecutionInfoLocation remote) {
+        // Closing it closes nothing, so it can still be read in the thread of the wait then
+        return serverWait.read(() -> server(remote), () -> action.apply(remote));
+      }
       return action.apply(location);
     } finally {
       close(location, locationName);
     }
+  }
+
+  private RemoteHopServer server(RemoteExecutionInfoLocation location) throws HopException {
+    return new RemoteHopServer(
+        metadataProvider
+            .getSerializer(HopServerMeta.class)
+            .load(variables.resolve(location.getServerName())));
   }
 
   /** What was read is no less true when the location can't be closed. */
