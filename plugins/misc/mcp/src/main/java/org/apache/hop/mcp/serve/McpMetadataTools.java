@@ -172,6 +172,8 @@ final class McpMetadataTools {
           + " written to the project. Returns the proposal id, the path of the file it will be"
           + " saved to, a diff and what the checks found. A password property only takes a"
           + " variable expression, such as ${DB_PASSWORD}: never put a secret in the object."
+          + " A true or false that is left out is false, also where Hop GUI starts with true: the"
+          + " diff shows them all."
           + " The object needs a name that no object of its type in the project has yet.";
 
   static final String PROPOSE_INPUT =

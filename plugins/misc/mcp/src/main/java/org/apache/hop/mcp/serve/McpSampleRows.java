@@ -20,11 +20,11 @@ package org.apache.hop.mcp.serve;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -136,7 +136,7 @@ final class McpSampleRows {
         (name, ofTransform) -> {
           // A data profile has up to twelve samples of each field: only the field is named here
           List<Map<String, Object>> ofRows = new ArrayList<>();
-          Set<String> profiled = new LinkedHashSet<>();
+          Set<String> profiled = new TreeSet<>();
           for (Sample sample : ofTransform) {
             if (sample.about().getFieldName() == null) {
               ofRows.add(about(sample));

@@ -462,6 +462,7 @@ A workflow that is started can still start one that is excluded: what a file doe
 
 `get_execution_rows` shows the data itself: rows that a transform wrote, to see where it goes wrong.
 Hop keeps such rows when the pipeline run configuration names an xref:metadata-types/execution-data-profile.adoc[execution data profile], for example one that samples the first and the last rows of each transform.
+In a profile that a client proposes, each option of a sampler that is left out is off, also those that Hop GUI starts with.
 They are kept with the execution, in the execution information location, so the rows of an earlier execution can be read as well, also of one that ran on a Hop server.
 
 With only the `id` of the execution, it lists the transforms and how many rows their samples hold.
