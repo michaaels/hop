@@ -340,7 +340,7 @@ def propose(client, tools):
 def change_metadata(client):
     # The connection the project has, saved by hand with its password as plain text
     error, message = client.call("get_metadata_object", {"type": "rdbms", "name": "warehous"})
-    check(error and "no rdbms object named 'warehous'; it has: warehouse\n" in message,
+    check(error and "no rdbms object named 'warehous'; it has: knowledge, warehouse\n" in message,
           "get_metadata_object of a name that isn't there lists the names: %s" % message)
     error, found = client.call("get_metadata_object", {"type": "rdbms", "name": "warehouse"})
     postgres = {} if error else found["object"]["rdbms"]["POSTGRESQL"]
