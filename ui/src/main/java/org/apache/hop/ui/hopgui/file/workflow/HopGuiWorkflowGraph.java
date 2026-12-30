@@ -52,6 +52,7 @@ import org.apache.hop.core.extension.ExtensionPointHandler;
 import org.apache.hop.core.extension.HopExtensionPoint;
 import org.apache.hop.core.file.IHasFilename;
 import org.apache.hop.core.gui.AreaOwner;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.CanvasSvgRenderResult;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.HopLineShape;
@@ -1181,6 +1182,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
       if (selectionRegion.isEmpty()) {
         singleClick = true;
         singleClickType = SingleClickType.Workflow;
+        outsideChanges = CanvasChanges.NONE;
         selectionRegion = null;
         canvas.setData("mode", "null");
         setCursor(null);
@@ -4146,6 +4148,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
               && !Utils.isEmpty(actionMetaInfo.getDescription())) {
             tip.append(actionMetaInfo.getDescription());
           }
+          appendOutsideChangeTip(tip, actionMetaInfo.getName());
           break;
         case ACTION_NAME:
           // A single click on the name opens the action dialog: say so.
@@ -4349,6 +4352,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
     context.zoomFactor = propsUi.getZoomFactor();
     context.drawingBorderAroundName = propsUi.isBorderDrawnAroundCanvasNames();
     context.showingDescriptions = propsUi.isShowingCanvasDescriptions();
+    context.changes = outsideChanges;
     context.mouseOverName = mouseOverName;
     context.mouseOverNoteLink = mouseOverNoteLink;
     context.magnification = (float) (magnification * PropsUi.getNativeZoomFactor());
@@ -4429,6 +4433,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
       workflowPainter.setShowingNavigationView(!PropsUi.getInstance().isHideViewportEnabled());
       workflowPainter.setShowOriginBoundary(PropsUi.getInstance().isInfiniteCanvasMoveEnabled());
       workflowPainter.setShowingDescriptions(PropsUi.getInstance().isShowingCanvasDescriptions());
+      workflowPainter.setChanges(outsideChanges);
 
       try {
         workflowPainter.drawWorkflow();
@@ -6035,9 +6040,12 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
 
   @Override
   public void reload() {
+    CanvasChanges.Parts before = CanvasChanges.partsOf(workflowMeta);
     try {
       fileGuard.remember(getFilename(), variables);
       workflowMeta.loadXml(hopGui.getVariables(), getFilename(), hopGui.getMetadataProvider());
+      outsideChanges =
+          outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(workflowMeta)));
     } catch (HopXmlException e) {
       LogChannel.GENERAL.logError("Error reloading workflow xml file", e);
     }
