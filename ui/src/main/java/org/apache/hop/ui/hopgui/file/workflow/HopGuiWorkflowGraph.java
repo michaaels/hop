@@ -4726,6 +4726,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
   }
 
   private void restoreAfterSnapshot() {
+    outsideChanges = outsideChanges.stillIn(CanvasChanges.partsOf(workflowMeta));
     workflowMeta.setInternalHopVariables(variables);
     clearSettings();
     snapshotUndo.resetPositionUndoMark();
@@ -6041,11 +6042,15 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
   @Override
   public void reload() {
     CanvasChanges.Parts before = CanvasChanges.partsOf(workflowMeta);
+    byte[] snapshot = captureUndoSnapshot();
     try {
       fileGuard.remember(getFilename(), variables);
       workflowMeta.loadXml(hopGui.getVariables(), getFilename(), hopGui.getMetadataProvider());
       outsideChanges =
           outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(workflowMeta)));
+      // One step for the undo button, however much changed
+      commitDialogUndo(snapshot);
+      rememberSavedSnapshot();
     } catch (HopXmlException e) {
       LogChannel.GENERAL.logError("Error reloading workflow xml file", e);
     }

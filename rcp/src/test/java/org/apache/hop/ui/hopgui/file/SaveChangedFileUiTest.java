@@ -249,6 +249,40 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
         });
   }
 
+  /** Whatever something else changed at once, and nothing of what the person did before. */
+  @ParameterizedTest
+  @EnumSource
+  void whatSomethingElseChangedIsOneUndoStep(Kind kind) {
+    onTab(
+        kind,
+        (bot, tab, file) -> {
+          write(kind, file, "theirs", "Load", "Mail");
+          assertEquals(Change.ADDED, onUi(() -> reload(tab).of("Load")));
+          assertFalse(onUi(tab::hasChanged));
+
+          onUi(() -> undo(tab));
+          assertEquals("mine", onUi(() -> ((AbstractMeta) tab.getSubject()).getDescription()));
+          assertTrue(onUi(tab::hasChanged), "the file has something else");
+          assertSame(
+              CanvasChanges.NONE, onUi(((HopGuiAbstractGraph) tab)::getOutsideChanges), "gone");
+          assertEquals("theirs", descriptionIn(kind, file));
+
+          onUi(() -> redo(tab));
+          assertEquals("theirs", onUi(() -> ((AbstractMeta) tab.getSubject()).getDescription()));
+          assertFalse(onUi(tab::hasChanged));
+        });
+  }
+
+  private static Object undo(IHopFileTypeHandler tab) {
+    tab.undo();
+    return tab;
+  }
+
+  private static Object redo(IHopFileTypeHandler tab) {
+    tab.redo();
+    return tab;
+  }
+
   private static CanvasChanges reload(IHopFileTypeHandler tab) {
     tab.reload();
     return ((HopGuiAbstractGraph) tab).getOutsideChanges();

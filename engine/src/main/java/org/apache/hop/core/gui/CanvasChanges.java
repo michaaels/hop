@@ -69,6 +69,10 @@ public final class CanvasChanges {
   public static final class Parts {
     private final Map<String, String> nodes = new LinkedHashMap<>();
     private final Map<Hop, String> hops = new LinkedHashMap<>();
+
+    private String of(Object part) {
+      return part instanceof Hop ? hops.get(part) : nodes.get(part);
+    }
   }
 
   /** The place on the canvas, which TransformMeta and ActionMeta write and no plugin does. */
@@ -205,6 +209,13 @@ public final class CanvasChanges {
           all.put(part, first == null ? settings.before() : first.before(), settings.now());
         });
     return all.changes.isEmpty() ? NONE : all;
+  }
+
+  /** These changes, without what is as it was before them by now, such as after an undo. */
+  public CanvasChanges stillIn(Parts now) {
+    CanvasChanges left = new CanvasChanges(new HashMap<>());
+    changes.forEach((part, settings) -> left.put(part, settings.before(), now.of(part)));
+    return left.changes.isEmpty() ? NONE : left;
   }
 
   /** What happened to a transform or action, or null when nothing did. */
