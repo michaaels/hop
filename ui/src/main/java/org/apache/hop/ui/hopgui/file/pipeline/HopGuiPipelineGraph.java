@@ -8316,8 +8316,8 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
     CanvasChanges.Parts before = CanvasChanges.partsOf(pipelineMeta);
     byte[] snapshot = captureUndoSnapshot();
     try {
-      fileGuard.remember(getFilename(), variables);
       pipelineMeta.loadXml(getFilename(), hopGui.getMetadataProvider(), hopGui.getVariables());
+      fileGuard.remember(getFilename(), variables);
       outsideChanges =
           outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(pipelineMeta)));
       // One step for the undo button, however much changed
