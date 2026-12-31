@@ -845,7 +845,7 @@ Fixes #ISSUE, part of #9052.
 `compare_environments` compares the variables of two environments. It is a tool of the manage scope and changes nothing.
 
 - `onlyInEnvironment` and `onlyInOtherEnvironment`, `differs`, and `emptyInEnvironment` and `emptyInOtherEnvironment` give names of variables. No value is returned.
-- An environment has the variables of its parent projects and its project first, and then those of its own files, as when Hop enables it.
+- The variables of an environment are those of the parent projects, of its own files and of its project, where a later one wins, as when Hop enables it.
 - `notCompared` names the secrets that both have a value for: by the redact patterns, by a name such as `API_KEY`, or as they are encoded.
 - `filesNotFound` names the files of an environment that aren't there.
 
