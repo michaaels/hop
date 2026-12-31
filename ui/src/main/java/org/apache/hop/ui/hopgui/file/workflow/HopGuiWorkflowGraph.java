@@ -6044,8 +6044,8 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
     CanvasChanges.Parts before = CanvasChanges.partsOf(workflowMeta);
     byte[] snapshot = captureUndoSnapshot();
     try {
-      fileGuard.remember(getFilename(), variables);
       workflowMeta.loadXml(hopGui.getVariables(), getFilename(), hopGui.getMetadataProvider());
+      fileGuard.remember(getFilename(), variables);
       outsideChanges =
           outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(workflowMeta)));
       // One step for the undo button, however much changed
