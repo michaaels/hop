@@ -31,7 +31,6 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.vfs2.FileSystemException;
-import org.apache.hop.core.Result;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.failure.FailureClassifier;
 import org.apache.hop.core.logging.ILogChannel;
@@ -54,10 +53,7 @@ import org.apache.hop.pipeline.engines.local.LocalPipelineRunConfiguration;
 import org.apache.hop.pipeline.engines.remote.RemotePipelineRunConfiguration;
 import org.apache.hop.server.HopServerMeta;
 import org.apache.hop.server.IRemoteCapableRunConfiguration;
-import org.apache.hop.workflow.IActionListener;
 import org.apache.hop.workflow.WorkflowMeta;
-import org.apache.hop.workflow.action.ActionMeta;
-import org.apache.hop.workflow.action.IAction;
 import org.apache.hop.workflow.config.IWorkflowEngineRunConfiguration;
 import org.apache.hop.workflow.config.WorkflowRunConfiguration;
 import org.apache.hop.workflow.engine.IWorkflowEngine;
@@ -677,22 +673,19 @@ public final class McpRunTools implements AutoCloseable {
       return neverGotGoing(waited);
     }
 
-    /** Also while the pipeline is getting ready: it starts, and ends without working. */
     @Override
     public void stop() {
       pipeline.stopAll();
     }
   }
 
-  private static final class WorkflowRun implements McpRuns.Engine, IActionListener<WorkflowMeta> {
+  private static final class WorkflowRun implements McpRuns.Engine {
     private final IWorkflowEngine<WorkflowMeta> workflow;
     private final String idBefore;
-    private volatile boolean stopRequested;
 
     WorkflowRun(IWorkflowEngine<WorkflowMeta> workflow) {
       this.workflow = workflow;
       this.idBefore = workflow.getLogChannelId();
-      workflow.addActionListener(this);
     }
 
     @Override
@@ -719,26 +712,7 @@ public final class McpRunTools implements AutoCloseable {
 
     @Override
     public void stop() {
-      stopRequested = true;
       workflow.stopExecution();
-    }
-
-    /** A workflow forgets a stop that comes while it starts. */
-    @Override
-    public void beforeExecution(
-        IWorkflowEngine<WorkflowMeta> engine, ActionMeta actionMeta, IAction action) {
-      if (stopRequested && !engine.isStopped()) {
-        engine.stopExecution();
-      }
-    }
-
-    @Override
-    public void afterExecution(
-        IWorkflowEngine<WorkflowMeta> engine,
-        ActionMeta actionMeta,
-        IAction action,
-        Result result) {
-      // Nothing to do
     }
   }
 }
