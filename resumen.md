@@ -41,7 +41,7 @@ Todo está en ramas de `michaaels/hop`. Hay veinticinco pull requests en Apache 
 
 «Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están [#10274](https://github.com/apache/hop/pull/10274), fusionado, y [#10276](https://github.com/apache/hop/pull/10276), aprobado.
 
-**Qué puede fusionar Apache ya.** #10322, #10327, #10334 y #10347 están aprobados, unidos con su `main` y no chocan entre sí: da igual el orden. #10349, #10350, #10352 y #10354 también están unidos y esperan otra mirada. #10276 va el último, como pidió el revisor. Cuando entren #10322 y #10327 habrá que unir otra vez #10276, #10350 y #10354.
+**Qué puede fusionar Apache ya.** #10322, #10327, #10334 y #10347 están aprobados, unidos con su `main` y no chocan entre sí: da igual el orden. #10349, #10350, #10352 y #10354 también están unidos y esperan otra mirada. #10276 está aprobado y unido: el revisor pidió esperar a #10274, #10318 y #10320, que ya entraron, y lo mirará otra vez. Cuando entren #10322 y #10327 habrá que unir otra vez #10276, #10350 y #10354.
 
 La rama `mcp-all` tiene todo junto. Sirve para probarlo, no para publicarla.
 

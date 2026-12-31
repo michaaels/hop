@@ -76,6 +76,11 @@ The default value of a parameter such as `DB_PASSWORD` is still served, as `get_
 
 It's joined with `main` in 4871813b. Could you take another look?
 FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10276.md" <<'FIN_DEL_TEXTO'
+It's joined with `main` now, in ecb75329, as #10274, #10318 and #10320 are in. The code that hides secrets is the same as when you approved it. The unit tests of `hop-misc-mcp` and the three mcp integration tests pass.
+
+`compare_files` and `get_metadata_object` are both in the lists of tools and in the manual. #10322 and #10327 touch the same lists: whichever goes in later, I'll join it again.
+FIN_DEL_TEXTO
 cat > "$carpeta/respuesta10322.md" <<'FIN_DEL_TEXTO'
 I went through this once more for the kind of thing you found, in 10be1454 and 34e48224:
 
@@ -1310,7 +1315,7 @@ cambio() {
 
 # Una respuesta falta si el pull request sigue abierto y no la tiene, aunque la pegaras a mano
 : > "$carpeta/respuestas"
-for n in 10349 10350 10352 10354 10322 10327 10334; do
+for n in 10349 10350 10352 10354 10276 10322 10327 10334; do
   abierto=$(pide "repos/$REPO/pulls/$n" 'select(.state == "open") | .number')
   [ -n "$abierto" ] || continue
   EMPIEZA=$(head -c 60 "$carpeta/respuesta$n.md")
