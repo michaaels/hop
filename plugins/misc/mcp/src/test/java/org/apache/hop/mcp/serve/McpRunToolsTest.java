@@ -48,8 +48,14 @@ import org.apache.hop.core.plugins.ActionPluginType;
 import org.apache.hop.core.plugins.TransformPluginType;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.core.variables.Variables;
+import org.apache.hop.execution.Execution;
 import org.apache.hop.execution.ExecutionInfoLocation;
+import org.apache.hop.execution.IExecutionInfoLocation;
+import org.apache.hop.execution.caching.CacheEntry;
 import org.apache.hop.execution.caching.CachingFileExecutionInfoLocation;
+import org.apache.hop.execution.plugin.ExecutionInfoLocationPlugin;
+import org.apache.hop.execution.plugin.ExecutionInfoLocationPluginType;
+import org.apache.hop.execution.remote.RemoteExecutionInfoLocation;
 import org.apache.hop.mcp.McpTestEnvironment;
 import org.apache.hop.mcp.config.McpConfiguration;
 import org.apache.hop.mcp.harvest.McpHarvester;
@@ -65,6 +71,7 @@ import org.apache.hop.pipeline.transform.BaseTransformData;
 import org.apache.hop.pipeline.transform.BaseTransformMeta;
 import org.apache.hop.pipeline.transform.ITransformMeta;
 import org.apache.hop.pipeline.transform.TransformMeta;
+import org.apache.hop.server.HopServerMeta;
 import org.apache.hop.workflow.WorkflowHopMeta;
 import org.apache.hop.workflow.WorkflowMeta;
 import org.apache.hop.workflow.action.ActionBase;
@@ -199,6 +206,51 @@ class McpRunToolsTest {
     }
   }
 
+  /**
+   * A location on a full disk, one that shows late what it saves, as a search engine does, or one
+   * on a server that doesn't answer.
+   */
+  @ExecutionInfoLocationPlugin(id = "McpTestLocation", name = "MCP test", description = "")
+  public static class TestLocation extends CachingFileExecutionInfoLocation {
+    private static boolean isFull;
+    private static volatile long showsFrom;
+    private static CountDownLatch answers = new CountDownLatch(0);
+
+    public TestLocation() {}
+
+    private TestLocation(TestLocation location) {
+      super(location);
+    }
+
+    @Override
+    public String getPluginId() {
+      return "McpTestLocation";
+    }
+
+    @Override
+    public TestLocation clone() {
+      return new TestLocation(this);
+    }
+
+    @Override
+    protected void persistCacheEntry(CacheEntry cacheEntry) throws HopException {
+      if (isFull) {
+        throw new HopException("No space left on device");
+      }
+      super.persistCacheEntry(cacheEntry);
+    }
+
+    @Override
+    public synchronized Execution getExecution(String executionId) throws HopException {
+      try {
+        answers.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+      return System.nanoTime() - showsFrom < 0 ? null : super.getExecution(executionId);
+    }
+  }
+
   private static void pause() {
     try {
       Thread.sleep(10);
@@ -214,6 +266,7 @@ class McpRunToolsTest {
     TransformPluginType.getInstance().registerClassPathPlugin(EndlessMeta.class);
     TransformPluginType.getInstance().registerClassPathPlugin(SlowMeta.class);
     ActionPluginType.getInstance().registerClassPathPlugin(EndlessAction.class);
+    ExecutionInfoLocationPluginType.getInstance().registerClassPathPlugin(TestLocation.class);
   }
 
   @BeforeEach
@@ -224,11 +277,7 @@ class McpRunToolsTest {
     variables.setVariable("REGION", "north");
     metadataProvider =
         new JsonMetadataProvider(Encr.getEncoder(), home.resolve("metadata").toString(), variables);
-    CachingFileExecutionInfoLocation location = new CachingFileExecutionInfoLocation();
-    location.setRootFolder(tempDir.resolve("executions").toString());
-    metadataProvider
-        .getSerializer(ExecutionInfoLocation.class)
-        .save(new ExecutionInfoLocation("audit", null, "100", "200", null, null, location));
+    location(new CachingFileExecutionInfoLocation(), "executions");
     pipelineRunConfiguration("local", null, false);
     pipelineRunConfiguration("recorded", "audit", true);
     pipelineRunConfiguration("lost", "gone", false);
@@ -274,6 +323,19 @@ class McpRunToolsTest {
         new McpRedactor(McpConfiguration.DEFAULT_REDACT_PATTERNS),
         LogChannel.GENERAL,
         startWait);
+  }
+
+  /** The location of the run configurations that can be used. */
+  private void location(CachingFileExecutionInfoLocation location, String folder)
+      throws HopException {
+    location.setRootFolder(tempDir.resolve(folder).toString());
+    location(location);
+  }
+
+  private void location(IExecutionInfoLocation location) throws HopException {
+    metadataProvider
+        .getSerializer(ExecutionInfoLocation.class)
+        .save(new ExecutionInfoLocation("audit", null, "100", "200", null, null, location));
   }
 
   private void pipelineRunConfiguration(String name, String location, boolean isDefault)
@@ -426,7 +488,6 @@ class McpRunToolsTest {
     assertEquals("Finished", ended(started).path("status").asText());
   }
 
-  /** Hop forgets a stop when it starts the threads of a pipeline. */
   @Test
   void aStopWhileThePipelineGetsReadyHolds() throws Exception {
     Slow.ready = new CountDownLatch(1);
@@ -469,6 +530,87 @@ class McpRunToolsTest {
         "Nothing was started: the project has no pipeline run configuration 'other'" + usable,
         refused(() -> start("path", "says.hpl", "runConfiguration", "other")));
     assertEquals(List.of(), Says.SAID);
+  }
+
+  /** As one for Beam or Spark, in a Hop without that plugin. */
+  @Test
+  void aRunConfigurationThatCantBeLoadedSaysSo() throws Exception {
+    write(
+        "metadata/pipeline-run-configuration/beam.json",
+        "{\"name\": \"beam\", \"engineRunConfiguration\": {\"NoSuchEngine\": {}}}");
+    String refused = refused(() -> start("path", "says.hpl", "runConfiguration", "beam"));
+    assertTrue(refused.contains("NoSuchEngine"), refused);
+    assertEquals("Finished", ended(start("path", "says.hpl")).path("status").asText());
+  }
+
+  @Test
+  void nothingIsStartedWhenItsLocationCantBeRead() throws Exception {
+    Files.writeString(tempDir.resolve("file"), "");
+    location(new CachingFileExecutionInfoLocation(), "file/executions");
+    assertNothingIsStarted("UNKNOWN");
+
+    // This one can be opened: it only connects to its server when it is used
+    metadataProvider
+        .getSerializer(HopServerMeta.class)
+        .save(new HopServerMeta("gone", "127.0.0.1", "1", "cluster", "cluster"));
+    RemoteExecutionInfoLocation remote = new RemoteExecutionInfoLocation();
+    remote.setServerName("gone");
+    remote.setLocationName("audit");
+    location(remote);
+    assertNothingIsStarted("CONNECTIVITY");
+  }
+
+  private void assertNothingIsStarted(String category) {
+    for (String path : List.of("says.hpl", "endless.hwf")) {
+      assertEquals(
+          "Nothing was started: Unable to read execution information location 'audit' ["
+              + category
+              + "]: the log of this server says why",
+          refused(() -> start("path", path)));
+    }
+    assertEquals(List.of(), Says.SAID);
+  }
+
+  @Test
+  void aLocationThatDoesntAnswerIsntWaitedForLong() throws Exception {
+    location(new TestLocation(), "executions");
+    TestLocation.answers = new CountDownLatch(1);
+    try (McpRunTools impatient = tools(Duration.ofMillis(300))) {
+      assertEquals(
+          "Nothing was started: Execution information location 'audit' didn't answer within 0"
+              + " seconds",
+          refused(() -> start(impatient, "path", "endless.hwf")));
+    } finally {
+      TestLocation.answers.countDown();
+    }
+  }
+
+  /** Hop ends a pipeline that it can't record, and goes on with a workflow. */
+  @Test
+  void whatItsLocationDoesntShowSaysSo() throws Exception {
+    TestLocation.isFull = true;
+    location(new TestLocation(), "executions");
+    for (String path : List.of("endless.hpl", "endless.hwf")) {
+      JsonNode started = start("path", path);
+      assertEquals("endless.hwf".equals(path), started.path("running").asBoolean(), path);
+      String note = started.path("note").asText();
+      assertTrue(note.startsWith("Execution information location 'audit' doesn't show it."), note);
+      if (started.path("running").asBoolean()) {
+        Map<String, Object> stopped =
+            tools.stopExecution(Map.of("id", started.path("id").asText()));
+        assertEquals(false, stopped.get("running"), stopped.toString());
+      }
+    }
+  }
+
+  @Test
+  void itsLocationCanTakeASecondToShowIt() throws Exception {
+    TestLocation.isFull = false;
+    TestLocation.showsFrom = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+    location(new TestLocation(), "executions");
+    JsonNode started = start("path", "says.hpl");
+    assertTrue(started.path("note").isMissingNode(), started.toString());
+    assertTrue(System.nanoTime() - TestLocation.showsFrom >= 0);
   }
 
   @Test
