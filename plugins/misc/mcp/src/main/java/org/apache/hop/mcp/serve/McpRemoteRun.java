@@ -203,7 +203,7 @@ final class McpRemoteRun implements McpRuns.Engine {
   /** Nothing is run that nobody can tell the outcome of. */
   private void requireLocation() throws HopException {
     try {
-      executions.requireReadable(location);
+      executions.requireLocation(location);
     } catch (HopException e) {
       throw new McpRuns.NotStartedException(e.getMessage().trim(), e);
     }
@@ -241,7 +241,7 @@ final class McpRemoteRun implements McpRuns.Engine {
     if (told == null) {
       return executions.findContainer(location, flow.containerId(), others);
     }
-    return executions.shows(location, told) ? told : null;
+    return executions.shows(location, told, Duration.ZERO) ? told : null;
   }
 
   /** Ask the server until it has ended there. */

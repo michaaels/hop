@@ -20,6 +20,7 @@ package org.apache.hop.mcp.serve;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -111,6 +112,12 @@ public final class McpExecutionTools {
   private static final int READ_ATTEMPTS = 5;
 
   private static final long READ_AGAIN_MILLIS = 100;
+
+  /** How long an execution is looked for: its file is gone for a moment while Hop saves it. */
+  private static final Duration FIND_WAIT = Duration.ofMillis(400);
+
+  /** An id that no execution has. */
+  private static final String NO_EXECUTION = "none";
 
   /** Among how many of the newest executions that of a container is looked for. */
   private static final int MAX_LOOKED_AT = 100;
@@ -219,16 +226,6 @@ public final class McpExecutionTools {
    */
   void sent(String id, String filename) {
     sentFiles.put(id, filename);
-  }
-
-  /** Refuse a location that can't be read. */
-  void requireReadable(String locationName) throws HopException {
-    read(locationName, location -> location.getExecutionIds(false, 1));
-  }
-
-  /** Whether a location has an execution (yet). */
-  boolean shows(String locationName, String id) throws HopException {
-    return readOnce(locationName, location -> location.getExecution(id) != null);
   }
 
   /**
@@ -572,15 +569,8 @@ public final class McpExecutionTools {
   }
 
   /** What a tool refuses, to tell from what goes wrong in a location. */
-  private static class RefusedException extends HopException {
+  private static final class RefusedException extends HopException {
     RefusedException(String message) {
-      super(message);
-    }
-  }
-
-  /** There is no such execution, or there will be: some have no file while they are saved. */
-  private static final class MissingException extends RefusedException {
-    MissingException(String message) {
       super(message);
     }
   }
@@ -598,9 +588,6 @@ public final class McpExecutionTools {
       try {
         return readOnce(locationName, action);
       } catch (RefusedException e) {
-        if (e instanceof MissingException && attempt < READ_ATTEMPTS && pause()) {
-          continue;
-        }
         throw e;
       } catch (McpServerWait.SilentServerException e) {
         String message =
@@ -684,22 +671,44 @@ public final class McpExecutionTools {
     }
   }
 
+  /**
+   * Check that a location of the project can be read. That it can be opened says little: one that
+   * is on a server only connects to it when something is asked.
+   *
+   * @throws HopException when it can't be, with what a client may know of it
+   */
+  void requireLocation(String locationName) throws HopException {
+    read(locationName, location -> location.getExecution(NO_EXECUTION));
+  }
+
+  /** Whether a location of the project shows an execution within this time. */
+  boolean shows(String locationName, String id, Duration wait) throws HopException {
+    return read(locationName, location -> find(location, id, wait) != null);
+  }
+
+  /** An execution, or null when it isn't there after this time. */
+  private static Execution find(IExecutionInfoLocation location, String id, Duration wait)
+      throws HopException {
+    long start = System.nanoTime();
+    Execution execution = location.getExecution(id);
+    while (execution == null && System.nanoTime() - start < wait.toNanos() && pause()) {
+      execution = location.getExecution(id);
+    }
+    return execution;
+  }
+
   /** The execution of a pipeline or workflow with this id, when this server serves it. */
   private Execution servedExecution(IExecutionInfoLocation location, String locationName, String id)
       throws HopException {
-    String missing =
-        "There is no execution of a pipeline or workflow with id '"
-            + id
-            + "' in execution information location '"
-            + locationName
-            + "'";
-    Execution execution = location.getExecution(id);
-    if (execution == null) {
-      throw new MissingException(missing);
-    }
+    Execution execution = find(location, id, FIND_WAIT);
     // Another project is none of the caller's business, so its execution isn't there
-    if (!isRun(execution) || !isOfProject(execution)) {
-      throw new RefusedException(missing);
+    if (execution == null || !isRun(execution) || !isOfProject(execution)) {
+      throw new RefusedException(
+          "There is no execution of a pipeline or workflow with id '"
+              + id
+              + "' in execution information location '"
+              + locationName
+              + "'");
     }
     if (isExcluded(filename(execution))) {
       throw new RefusedException(

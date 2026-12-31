@@ -20,18 +20,22 @@ package org.apache.hop.mcp.serve;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.vfs2.FileSystemException;
-import org.apache.hop.core.Result;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.failure.FailureClassifier;
 import org.apache.hop.core.logging.ILogChannel;
@@ -45,6 +49,7 @@ import org.apache.hop.core.vfs.HopVfs;
 import org.apache.hop.execution.ExecutionInfoLocation;
 import org.apache.hop.metadata.api.IHopMetadata;
 import org.apache.hop.metadata.api.IHopMetadataProvider;
+import org.apache.hop.metadata.api.IHopMetadataSerializer;
 import org.apache.hop.pipeline.PipelineMeta;
 import org.apache.hop.pipeline.config.IPipelineEngineRunConfiguration;
 import org.apache.hop.pipeline.config.PipelineRunConfiguration;
@@ -54,10 +59,7 @@ import org.apache.hop.pipeline.engines.local.LocalPipelineRunConfiguration;
 import org.apache.hop.pipeline.engines.remote.RemotePipelineRunConfiguration;
 import org.apache.hop.server.HopServerMeta;
 import org.apache.hop.server.IRemoteCapableRunConfiguration;
-import org.apache.hop.workflow.IActionListener;
 import org.apache.hop.workflow.WorkflowMeta;
-import org.apache.hop.workflow.action.ActionMeta;
-import org.apache.hop.workflow.action.IAction;
 import org.apache.hop.workflow.config.IWorkflowEngineRunConfiguration;
 import org.apache.hop.workflow.config.WorkflowRunConfiguration;
 import org.apache.hop.workflow.engine.IWorkflowEngine;
@@ -81,6 +83,9 @@ public final class McpRunTools implements AutoCloseable {
 
   /** How long a call waits until the execution is recorded: its transforms can have to connect. */
   static final Duration START_WAIT = Duration.ofSeconds(15);
+
+  /** How long its location gets to show an execution: a search engine needs a second for it. */
+  static final Duration SHOW_WAIT = Duration.ofSeconds(3);
 
   /** How long a call waits until an execution has stopped. */
   static final Duration STOP_WAIT = Duration.ofSeconds(10);
@@ -292,6 +297,19 @@ public final class McpRunTools implements AutoCloseable {
     }
 
     String type = pipeline ? McpProposeTools.TYPE_PIPELINE : McpProposeTools.TYPE_WORKFLOW;
+    if (configuration.remote() == null) {
+      try {
+        // Hop runs a workflow without a word when it can't record it
+        ask(
+            configuration.location(),
+            () -> {
+              executions.requireLocation(configuration.location());
+              return null;
+            });
+      } catch (HopException e) {
+        throw new HopException(NOTHING_STARTED + e.getMessage().strip());
+      }
+    }
     McpRuns.Run run =
         runs.start(
             owner,
@@ -306,6 +324,7 @@ public final class McpRunTools implements AutoCloseable {
       throw notStarted(run, type, whyGivenUp);
     }
     log.logBasic("Started " + run);
+    boolean shown = recorded && isShown(configuration.location(), run);
     Map<String, Object> result = new LinkedHashMap<>();
     result.put(ID, run.id());
     result.put("location", configuration.location());
@@ -318,6 +337,13 @@ public final class McpRunTools implements AutoCloseable {
           "note",
           "It is still getting ready, such as connecting to a database: get_execution finds it once"
               + " that is done");
+    } else if (!shown) {
+      result.put(
+          "note",
+          "Execution information location '"
+              + configuration.location()
+              + "' doesn't show it. Either that takes longer, or Hop can't record it there: then"
+              + " the log of this server says why, and nothing else tells how it goes");
     }
     return result;
   }
@@ -343,6 +369,39 @@ public final class McpRunTools implements AutoCloseable {
     return "it didn't get going within "
         + waited.toSeconds()
         + " seconds: the log of this server can say why";
+  }
+
+  private boolean isShown(String location, McpRuns.Run run) {
+    try {
+      return ask(location, () -> executions.shows(location, run.id(), SHOW_WAIT));
+    } catch (HopException e) {
+      // It could be read just before, and why it can't be now is logged
+      return false;
+    }
+  }
+
+  /** Ask a location something, but not wait for minutes for one that is on a silent server. */
+  private <T> T ask(String location, Callable<T> question) throws HopException {
+    FutureTask<T> answer = new FutureTask<>(question);
+    Thread thread = new Thread(answer, "mcp-location");
+    thread.setDaemon(true);
+    thread.start();
+    try {
+      return answer.get(startWait.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (TimeoutException e) {
+      throw new HopException(
+          "Execution information location '"
+              + location
+              + "' didn't answer within "
+              + startWait.toSeconds()
+              + " seconds");
+    } catch (ExecutionException e) {
+      // It is logged: with the cause, the client would get the message twice
+      throw new HopException(e.getCause().getMessage().strip());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new HopException("This server is ending");
+    }
   }
 
   Map<String, Object> stopExecution(Map<String, Object> arguments) {
@@ -429,18 +488,17 @@ public final class McpRunTools implements AutoCloseable {
       Function<T, RunConfiguration> describe,
       String type)
       throws HopException {
-    List<RunConfiguration> all = new ArrayList<>();
-    for (T configuration : metadataProvider.getSerializer(metadataClass).loadAll()) {
-      all.add(describe.apply(configuration));
-    }
+    IHopMetadataSerializer<T> serializer = metadataProvider.getSerializer(metadataClass);
     List<String> locations =
         metadataProvider.getSerializer(ExecutionInfoLocation.class).listObjectNames();
     List<String> servers = metadataProvider.getSerializer(HopServerMeta.class).listObjectNames();
     String asked = StringUtils.trimToNull(Objects.toString(arguments.get(RUN_CONFIGURATION), null));
+    List<RunConfiguration> all = serializer.loadAll().stream().map(describe).toList();
+    // By its name: loadAll() leaves out what it can't load, as when the engine isn't installed
     RunConfiguration found =
-        all.stream()
-            .filter(c -> asked == null ? c.isDefault() : asked.equals(c.name()))
-            .findFirst()
+        (asked == null
+                ? all.stream().filter(RunConfiguration::isDefault).findFirst()
+                : Optional.ofNullable(serializer.load(asked)).map(describe))
             .orElse(null);
     String problem;
     if (found != null) {
@@ -601,8 +659,6 @@ public final class McpRunTools implements AutoCloseable {
     private final IPipelineEngine<PipelineMeta> pipeline;
     private final String idBefore;
     private volatile boolean recorded;
-    private boolean started;
-    private boolean stopRequested;
 
     PipelineRun(IPipelineEngine<PipelineMeta> pipeline) {
       this.pipeline = pipeline;
@@ -624,14 +680,6 @@ public final class McpRunTools implements AutoCloseable {
         recorded = true;
       }
       pipeline.startThreads();
-      boolean stop;
-      synchronized (this) {
-        started = true;
-        stop = stopRequested;
-      }
-      if (stop) {
-        pipeline.stopAll();
-      }
       pipeline.waitUntilFinished();
     }
 
@@ -648,25 +696,17 @@ public final class McpRunTools implements AutoCloseable {
     /** Starting its threads makes a pipeline forget an earlier stop: that one waits for them. */
     @Override
     public void stop() {
-      synchronized (this) {
-        stopRequested = true;
-        if (!started) {
-          return;
-        }
-      }
       pipeline.stopAll();
     }
   }
 
-  private static final class WorkflowRun implements McpRuns.Engine, IActionListener<WorkflowMeta> {
+  private static final class WorkflowRun implements McpRuns.Engine {
     private final IWorkflowEngine<WorkflowMeta> workflow;
     private final String idBefore;
-    private volatile boolean stopRequested;
 
     WorkflowRun(IWorkflowEngine<WorkflowMeta> workflow) {
       this.workflow = workflow;
       this.idBefore = workflow.getLogChannelId();
-      workflow.addActionListener(this);
     }
 
     @Override
@@ -693,26 +733,7 @@ public final class McpRunTools implements AutoCloseable {
 
     @Override
     public void stop() {
-      stopRequested = true;
       workflow.stopExecution();
-    }
-
-    /** A workflow forgets a stop that comes while it starts. */
-    @Override
-    public void beforeExecution(
-        IWorkflowEngine<WorkflowMeta> engine, ActionMeta actionMeta, IAction action) {
-      if (stopRequested && !engine.isStopped()) {
-        engine.stopExecution();
-      }
-    }
-
-    @Override
-    public void afterExecution(
-        IWorkflowEngine<WorkflowMeta> engine,
-        ActionMeta actionMeta,
-        IAction action,
-        Result result) {
-      // Nothing to do
     }
   }
 }
