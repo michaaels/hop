@@ -19,6 +19,7 @@ package org.apache.hop.ui.hopgui.file;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -163,6 +164,9 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
           write(kind, file, "theirs");
 
           CompletableFuture<Object> save = later(() -> save(tab));
+          Shell question = bot.shell(CHANGED_TITLE).widget;
+          assertEquals("No", onUi(() -> question.getDefaultButton().getText()));
+          assertTrue(onUi(() -> question.getDefaultButton().isFocusControl()));
           answer(bot, CHANGED_TITLE, "No");
           save.get(10, TimeUnit.SECONDS);
           assertEquals("theirs", descriptionIn(kind, file));
@@ -228,7 +232,12 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
         kind,
         (bot, tab, file) -> {
           HopGuiAbstractGraph graph = (HopGuiAbstractGraph) tab;
-          assertTrue(onUi(() -> graph.getOutsideChanges().isEmpty()));
+          assertSame(CanvasChanges.NONE, onUi(graph::getOutsideChanges));
+          write(kind, file, "theirs", "Load");
+          assertEquals(Change.ADDED, onUi(() -> reload(tab).of("Load")));
+          write(kind, file, "theirs");
+          assertSame(CanvasChanges.NONE, onUi(() -> reload(tab)), "it is as it was");
+
           write(kind, file, "theirs", "Load");
           assertEquals(Change.ADDED, onUi(() -> reload(tab).of("Load")));
           write(kind, file, "theirs", "Load", "Mail");
@@ -236,7 +245,7 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
           assertEquals(Change.ADDED, onUi(() -> graph.getOutsideChanges().of("Load")), "still");
 
           clickAndCatchDialogs(bot, graph.getCanvas(), 1, new Point(500, 400), 1, 0);
-          assertTrue(onUi(() -> graph.getOutsideChanges().isEmpty()));
+          assertSame(CanvasChanges.NONE, onUi(graph::getOutsideChanges));
         });
   }
 
