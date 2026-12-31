@@ -70,6 +70,9 @@ import org.apache.hop.metadata.api.IHopMetadataProvider;
 @Setter
 public class CachingFileExecutionInfoLocation extends BaseCachingExecutionInfoLocation
     implements IExecutionInfoLocation {
+  /** One for all the files: a new one has to find out again what they hold. */
+  private static final ObjectMapper MAPPER = HopJson.newMapper();
+
   @GuiWidgetElement(
       id = "rootFolder",
       order = "010",
@@ -432,8 +435,7 @@ public class CachingFileExecutionInfoLocation extends BaseCachingExecutionInfoLo
       if (!HopVfs.fileExists(filename, variables)) {
         return null;
       }
-      ObjectMapper objectMapper = HopJson.newMapper();
-      return objectMapper.readValue(HopVfs.getInputStream(filename, variables), CacheEntry.class);
+      return MAPPER.readValue(HopVfs.getInputStream(filename, variables), CacheEntry.class);
     } catch (Exception e) {
       throw new HopException(
           "Error loading execution information location file for executionId '" + executionId + "'",
