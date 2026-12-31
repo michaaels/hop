@@ -2,7 +2,7 @@
 
 Punto de encuentro entre la sesión de Claude de la **nube** y la del **equipo local**. Quien empieza lee este archivo; quien termina un paso lo actualiza.
 
-**Turno: nube**. Actualizado el 2026-12-31 por la nube: paso 9 hecho, todo lo de «Para corregir» está arreglado. El equipo local no tiene nada que hacer hasta el paso 10.
+**Turno: equipo local**. Actualizado el 2026-12-31 por la nube: la versión corregida y la ventana de propuestas están en `mcp-all`. Toca el paso 10.
 
 Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, juntas en `mcp-all`. La prueba anterior, con Hop 2.20 y el conector 2.7.2, queda como estaba: esta usa otras carpetas y otro puerto.
 
@@ -27,7 +27,7 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | 7. Apagar el servidor con un `hop run` en marcha | local | hecho |
 | 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | hecho por el equipo local; la persona no lo ha visto en su pantalla |
 | 9. Revisar los resultados y corregir | nube | hecho |
-| 10. Repetir la prueba corta con la versión corregida y la segunda parte de Live Sync | local y la persona | cuando la nube avise |
+| 10. Repetir la prueba corta con la versión corregida, y aplicar en Hop lo que propone Claude | local y la persona | listo para empezar |
 
 ### Paso 2. Fedora: compilar Hop 2.21
 
@@ -126,6 +126,47 @@ Si hace falta, se añade también `--env HOP_JAVA_HOME=...`.
 5. Cambiar algo en la pestaña **sin guardar**, pedir a Claude otro cambio en el mismo archivo y después guardar. Lo esperado: la pestaña conserva lo tuyo y, al guardar, Hop pregunta antes de pisar lo de Claude.
 6. Pedir a Claude que deshaga su último cambio.
 
+### Paso 10. La versión corregida y la ventana de propuestas
+
+Los puntos 1 a 3 los puede hacer Claude. **El 4 lo hace la persona, mirando su pantalla.**
+
+1. Fedora: bajar lo nuevo, compilarlo con la misma orden del paso 2 y cambiar la carpeta de Hop. La configuración y el proyecto no se tocan:
+
+```bash
+cd ~/hop-221/fuente && git fetch --depth 1 origin mcp-all && git checkout -B mcp-all FETCH_HEAD && git log -1 --oneline
+```
+
+```bash
+cd ~/hop-221 && mv hop hop-anterior && unzip -q fuente/assemblies/client/target/hop-client-2.21.0-SNAPSHOT.zip && for p in mcp lint; do unzip -qo fuente/plugins/misc/$p/target/hop-misc-$p-2.21.0-SNAPSHOT.zip -d hop; done
+```
+
+2. HP Mini: copiar el archivo nuevo del cliente y el `servidor.sh` de esta carpeta, que tiene la orden `actualiza`. Conserva la contraseña:
+
+```bash
+bash servidor.sh para
+```
+
+```bash
+bash servidor.sh actualiza hop-client-2.21.0-SNAPSHOT.zip
+```
+
+```bash
+bash servidor.sh arranca DIRECCIÓN
+```
+
+3. Fedora: una vuelta de `prueba.py`, como en el paso 5, y anotarla en la tabla. Lo esperado: 21 de 21, y que listar el historial y arrancar un flujo tarden menos que la otra vez aunque la auditoría haya crecido.
+4. **La ventana de propuestas.** Abrir Hop como en el paso 8, con el proyecto `prueba-hp-mini`, el entorno `casa` y `prueba-bien.hpl` a la vista. En el menú *Tools*, elegir *Proposals of AI agents*. Con esa ventana abierta, en una conversación nueva de Claude:
+
+> Con el MCP hop-221, propón poner 30 filas en «Filas» de prueba-bien.hpl. No lo apliques: lo haré yo en Hop.
+
+   - En unos segundos la propuesta sale en la ventana, con lo que cambia. Pulsar *Apply*: el archivo cambia, y «Filas» lleva una marca amarilla en el lienzo.
+   - Preguntar a Claude «¿qué he decidido?». Tiene que saber que la aplicaste.
+   - Pedir otra propuesta parecida y pulsar *Reject*. El archivo no cambia, y Claude lo sabe.
+   - Mover algo en la pestaña **sin guardar**, pedir otra propuesta y pulsar *Apply*. Hop avisa de que hay cambios sin guardar y no aplica nada.
+   - Deshacer en Hop, con su botón, un cambio que aplicaste. Vuelve de una vez a como estaba.
+
+Anotar qué se ve y qué resulta raro o molesto: es la parte que decidirá cómo queda la ventana.
+
 ## Resultados
 
 | Vuelta | Correctas | Duración | Memoria del servidor | Qué falló |
@@ -139,6 +180,7 @@ Si hace falta, se añade también `--env HOP_JAVA_HOME=...`.
 | HP Mini, 2 | 21 de 21 | 78 s | 398 MB | nada |
 | HP Mini, 3 | 21 de 21 | 84 s | 414 MB | nada |
 | HP Mini, corte de red de unos 95 s | 7 de 7 | 112 s | 415 MB | nada |
+| Ensayo de la nube, versión corregida | 21 de 21 | 43 s | 403 MB | nada |
 
 Visto en las tres vueltas buenas, sin que nada fallara:
 
@@ -208,3 +250,4 @@ En la primera repetición apareció otro fallo de Hop, anterior a estos cambios:
 - 2026-12-30 · equipo local · Paso 7 hecho: `hop run` terminó con un error 8,8 s después de apagar el servidor. Servidor arrancado de nuevo, con 279 MB. MCP `hop-221` dado de alta para el paso 8.
 - 2026-12-30 · equipo local · Paso 8 hecho: marcas, aviso al guardar, deshacer y conversación con Claude, sin fallos de Live Sync. Aparecieron los fallos de «Para corregir». Memoria del servidor al final, 313 MB más 55 MB en swap. Servidor detenido con `servidor.sh para`; Hop 2.21 queda instalado en los dos equipos. Turno para la nube: paso 9.
 - 2026-12-31 · nube · Paso 9 hecho. Corregido todo lo de «Para corregir», y un fallo más que apareció al repetir la prueba. Los arreglos están en `mcp-all`. Sigue la segunda parte de Live Sync; el paso 10 las probará juntas en los dos equipos.
+- 2026-12-31 · nube · Preparado el paso 10. `mcp-all` lleva el `main` de Apache de hoy, lo que pidió su revisor y la ventana *Proposals of AI agents*. Ensayado aquí el cambio de versión con `servidor.sh actualiza`: conserva la contraseña, y la prueba da 21 de 21. En un Hop de escritorio, 34 comprobaciones de la ventana sin fallos.

@@ -42,7 +42,7 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | `hop_data_profile` | `get_execution_rows` | 14 |
 | **Trabajar a la vez que una persona** | | |
 | Live Sync en Hop y en Hop Web: ver lo que cambia el agente | El lienzo marca lo nuevo y lo cambiado | 19 |
-| `hop_live_ui_status`, conectar un agente a tu ventana | Sin programar | Propuesta [#10335](https://github.com/apache/hop/issues/10335) |
+| `hop_live_ui_status`, conectar un agente a tu ventana | La ventana *Proposals of AI agents* de Hop | 20 |
 
 ## Lo que no pasa
 

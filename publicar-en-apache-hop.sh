@@ -369,6 +369,7 @@ When a tab reads its file again because something else changed it, the canvas ma
 - The painters draw the marks, so Hop Web has them as well. They look like the ones of the visual diff in the git perspective.
 - The marks of several reloads add up. A click on the empty canvas removes them, and so does putting something back as it was, such as when the agent undoes its change.
 - The tooltip of a marked transform or action says that it was added or changed outside of the tab.
+- The undo button takes the reload back as one step.
 
 **Worth a look in review**
 
@@ -1152,6 +1153,67 @@ you have to acknowledge this by using the following check-box.
 - [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
 - [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
 FIN_DEL_TEXTO
+cat > "$carpeta/issue20.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+Part of #10335 (a person and an agent in the same project) and #9052 (MCP harvesting and server support).
+
+An agent proposes a change with `hop mcp serve`, and the person reads it in the chat of the agent: a diff in XML, without the pipeline next to it. To agree, they have to let the agent apply it.
+
+**What I'd like**
+
+A window in Hop GUI with the proposals for the open project. It shows what each of them changes, and has buttons to apply or reject it. The decision is then with the person, also for an agent that may not apply anything by itself.
+
+This is step 1 of #10335, in the simpler of the two ways that are there: `hop mcp serve` stays the only server, and Hop GUI connects to it. Nobody has to configure anything for it.
+
+I have this working with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: AI, Component: Hop Gui
+FIN_DEL_TEXTO
+cat > "$carpeta/pr20.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE, part of #10335 and #9052.
+
+*Tools* -> *Proposals of AI agents* in Hop GUI shows the proposals of each `hop mcp serve` over STDIO that serves the open project on the same computer. A person applies or rejects them there.
+
+![A pipeline in Hop GUI, and the window with a proposal for it: a new transform and hop, and a transform with another setting](https://raw.githubusercontent.com/michaaels/hop/mcp-drafts/textos/20.png)
+
+- This is the alternative of point 1 in #10335: `hop mcp serve` stays the only server. There is nothing to configure, in the agent or in Hop GUI.
+- Hop GUI listens on a port of 127.0.0.1, as long as the window is open. The port is in a file in the Hop configuration folder that only the user can read, with two secrets. `hop mcp serve` looks for it every two seconds, and each side shows its secret before the other says anything.
+- The server of the agent carries out the decision with the code of `apply_proposal`, whatever scopes the agent has. `list_proposals` and `get_proposal` tell the agent what was decided.
+- A file that is open shows the change as one undo step, with the marks on the canvas. A new file is opened.
+
+**Worth a look in review**
+
+- A proposal builds on the file as it was saved last. When it is open with changes that aren't saved, the window says so and applies nothing.
+- The canvas shows what changed once it is applied. Before that, the window lists it. Marks before it is applied, and Hop Web, are for later.
+- Another program of the same user can read the file with the secrets. It can write the project as well.
+
+**Tested**
+
+- `McpReviewTest`: Hop GUI and agents that come and go in any order, a wrong secret, another program on the port, and what a crash leaves behind. I also ran it 50 times in a row on a busy computer.
+- `McpReviewDialogUiTest` applies and rejects in the real window.
+- Hop GUI itself on Linux, with an MCP client that proposes: 26 checks, such as changing the project while the window is open, a tab that isn't saved, and undo.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against the default client built from `main` with this branch.
+- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not Windows or macOS, and not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
 
 # entrega|rama|en qué se apoya|título del aviso|título del pull request|qué es
 cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
@@ -1174,6 +1236,7 @@ cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
 16|mcp-arrange||[Feature Request]: hop mcp serve: arrange a pipeline or workflow|hop mcp serve: arrange_transforms and arrange_actions lay out a proposal, fixes #ISSUE|Ordenar el dibujo de un flujo
 17|mcp-database-tables|mcp-run-checks|[Feature Request]: hop mcp serve: look up the tables and columns of a database|hop mcp serve: list_tables and get_table look up what a database has, fixes #ISSUE|Ver las tablas y columnas de una base de datos
 18|mcp-find-in-files||[Feature Request]: hop mcp serve: find where a project uses a text|hop mcp serve: search_files and get_file serve the text of a project, fixes #ISSUE|Buscar un texto en los flujos y scripts
+20|mcp-review-in-gui|gui-mark-changes|[Feature Request]: Hop GUI: apply or reject the proposals of an agent|Hop GUI shows the proposals of an agent, to apply or reject them, fixes #ISSUE|Live Sync: aplicar o rechazar en Hop lo que propone el agente
 FIN_DE_LA_LISTA
 
 pide() {

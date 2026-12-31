@@ -1,6 +1,6 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache Hop: once fusionados, cuatro aprobados y cuatro corregidos, a la espera de otra mirada. Seis entregas más se pueden publicar ya (1k, 1l, 1m, 2, 8 y 18), y siete esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache Hop: once fusionados, cuatro aprobados y cuatro corregidos, a la espera de otra mirada. Seis entregas más se pueden publicar ya (1k, 1l, 1m, 2, 8 y 18), y ocho esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
@@ -36,6 +36,7 @@ Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache H
 | 19. Live Sync: ver en el lienzo lo que cambia el agente | `gui-mark-changes` | Cuando fusionen [#10334](https://github.com/apache/hop/pull/10334) |
 | 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Corregida: [#10337](https://github.com/apache/hop/pull/10337) |
 | 17. Ver las tablas y columnas de una base de datos | `mcp-database-tables` | Cuando fusionen la 4 |
+| 20. Live Sync: aplicar o rechazar en Hop lo que propone el agente | `mcp-review-in-gui` | Cuando fusionen la 11 y la 19 |
 | 18. Buscar un texto en los flujos y scripts | `mcp-find-in-files` | **Se puede publicar ya** |
 
 «Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están [#10274](https://github.com/apache/hop/pull/10274), fusionado, y [#10276](https://github.com/apache/hop/pull/10276), aprobado.
@@ -115,12 +116,15 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **La búsqueda mira flujos, scripts y documentación.** Deja fuera las conexiones, la configuración y los datos, donde cualquier campo puede tener una clave.
 - **Las claves se tapan antes de buscar.** Así una búsqueda no puede adivinar una.
 
-## Live Sync (1j, 19 y 5)
+## Live Sync (1j, 19, 20 y 5)
 
-- **Lo primero era un fallo de Hop, y ya está arreglado (1j).** Si un agente, o un `git pull`, cambiaba un archivo que tenías abierto, uno de los dos perdía sus cambios sin ningún aviso. Ahora pregunta al guardar, y Enter responde que no.
+- **Lo primero era un fallo de Hop, y ya está arreglado (1j).** Si un agente, o un `git pull`, cambiaba un archivo que tenías abierto, uno de los dos perdía sus cambios sin ningún aviso. Ahora pregunta al guardar, y Enter responde que no. El revisor encontró tres casos más en que se perdían cambios, y también están arreglados.
 - **Lo pidió bamaer.** El 23 de diciembre escribió en [#9052](https://github.com/apache/hop/issues/9052#issuecomment-7985019894) que a Hop le falta Live Sync, y te invitó a traerlo: un aviso y un pull request por función, encima de `hop mcp serve`.
 - **La primera parte está programada (19).** Cuando el agente cambia un flujo que tienes abierto, el lienzo marca lo nuevo y lo cambiado hasta que haces clic en un hueco. Si el agente lo deshace, las marcas se quitan solas. Funciona en el Hop de escritorio y en Hop Web, sin conectar nada entre los dos.
-- **Falta la segunda:** conectar un agente a tu ventana de Hop, y ver y aplicar allí sus propuestas. La propuesta (5) pregunta cómo quieren ese diseño.
+- **La segunda también (20).** En *Tools*, *Proposals of AI agents* abre una ventana con lo que propone el agente. Ves qué cambia y pulsas *Apply* o *Reject*, aunque el agente no tenga permiso para aplicar nada.
+- **Elegí el diseño más simple de los dos que ofrece la propuesta (5):** Hop no sirve las herramientas, solo se conecta al servidor MCP que ya tiene el agente. Así no hay nada que configurar. Los responsables aún no han contestado: si prefieren el otro, habrá que cambiarlo.
+- **La ventana y el agente solo hablan en el mismo equipo y con el mismo usuario.** Se reconocen con dos claves de un archivo que solo tú puedes leer, y que existe mientras la ventana está abierta.
+- **Quedan para después:** ver las marcas en el lienzo antes de aplicar, y la ventana en Hop Web.
 - **Hay que encender una opción de Hop,** *Reload file if changed on filesystem*. Viene apagada.
 - **En Hop Web, 98 de 99 cambios se vieron solos en un segundo, más o menos.** Uno no apareció en cinco segundos, y no he podido repetirlo.
 
@@ -134,7 +138,8 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Ocho bases de datos de verdad** para ver tablas y columnas: PostgreSQL, MariaDB con dos controladores, Derby, HSQLDB, H2, SQLite y DuckDB.
 - **Hop de escritorio abierto de verdad,** con un archivo que cambia por fuera: doce comprobaciones.
 - **Con tus dos equipos,** la HP Mini como servidor: tres vueltas de 21 comprobaciones sin fallos, un corte de red de 95 segundos, el servidor apagado a la mitad y Claude cambiando un flujo abierto en Hop. Después de corregir lo que encontró tu equipo, repetí las tres vueltas aquí con un servidor igual de lento.
-- **Todo junto en `mcp-all`:** las 635 pruebas del MCP y 298 comprobaciones de integración, por STDIO y por HTTP, en un Hop casi completo, sin fallos.
+- **La ventana de propuestas, en un Hop de escritorio:** 34 comprobaciones con un agente de verdad, también al cambiar de proyecto y con cambios sin guardar. Repitiendo sus pruebas sin parar apareció un fallo que solo salía a veces, y ya está arreglado.
+- **Todo junto en `mcp-all`:** las 644 pruebas del MCP y 298 comprobaciones de integración, por STDIO y por HTTP, en un Hop casi completo, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
 - **El guion:** 45 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.

@@ -95,6 +95,10 @@ ENTREGAS = [
      "[Feature Request]: hop mcp serve: find where a project uses a text",
      "hop mcp serve: search_files and get_file serve the text of a project, fixes #ISSUE",
      "Buscar un texto en los flujos y scripts"),
+    ("20", "mcp-review-in-gui", "gui-mark-changes",
+     "[Feature Request]: Hop GUI: apply or reject the proposals of an agent",
+     "Hop GUI shows the proposals of an agent, to apply or reject them, fixes #ISSUE",
+     "Live Sync: aplicar o rechazar en Hop lo que propone el agente"),
 ]
 
 # De qué parte de Hop es cada aviso, cuando no es del MCP
@@ -105,6 +109,7 @@ COMPONENTES = {
     "1m": "Component: Hop Server",
     "5": "Component: AI, Component: Hop Gui",
     "19": "Component: Hop Gui",
+    "20": "Component: AI, Component: Hop Gui",
 }
 
 AVISO = """### What would you like to happen?

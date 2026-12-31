@@ -2,6 +2,7 @@
 # Prepara y arranca un Hop Server 2.21 de prueba en un equipo Linux con Java 21. No necesita sudo.
 #
 #   bash servidor.sh instala ARCHIVO    descomprime hop-client-2.21.0-SNAPSHOT.zip en ~/hop-server-221
+#   bash servidor.sh actualiza ARCHIVO  lo cambia por el de ese archivo, con la misma contraseña
 #   bash servidor.sh clave              pide la contraseña del servidor, sin mostrarla, y la guarda
 #   bash servidor.sh arranca [IP]       lo deja en marcha en el puerto 8182, solo en esa dirección
 #   bash servidor.sh estado             dice si está en marcha, cuánta memoria usa y qué errores registró
@@ -29,6 +30,17 @@ instala() {
   if command -v unzip > /dev/null; then unzip -q "$zip" -d "$CARPETA"; else python3 -m zipfile -e "$zip" "$CARPETA"; fi
   chmod +x "$HOP"/*.sh "$HOP/hop"
   echo "Instalado en $HOP"
+}
+
+actualiza() {
+  [ -f "${1:-}" ] || falla "Indica el archivo: bash servidor.sh actualiza hop-client-2.21.0-SNAPSHOT.zip"
+  [ -d "$HOP" ] || falla "No hay un Hop en $HOP. Usa: bash servidor.sh instala ARCHIVO"
+  [ -z "$(procesos)" ] || falla "El servidor está en marcha. Páralo antes: bash servidor.sh para"
+  [ ! -e "$HOP-anterior" ] || falla "Ya hay un $HOP-anterior. Quita antes esa carpeta, si no la necesitas."
+  mv "$HOP" "$HOP-anterior"
+  instala "$1"
+  cp -p "$HOP-anterior/pwd/hop.pwd" "$HOP/pwd/hop.pwd"
+  echo "Tiene la misma contraseña. El anterior queda en $HOP-anterior"
 }
 
 clave() {
@@ -101,6 +113,6 @@ para() {
 
 case "${1:-}" in
   clave | estado | para) "$1" ;;
-  instala | arranca) "$1" "${2:-}" ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  instala | actualiza | arranca) "$1" "${2:-}" ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
