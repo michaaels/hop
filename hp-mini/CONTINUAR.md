@@ -2,7 +2,7 @@
 
 Punto de encuentro entre la sesión de Claude de la **nube** y la del **equipo local**. Quien empieza lee este archivo; quien termina un paso lo actualiza.
 
-**Turno: nube**, paso 9. Actualizado el 2026-12-30 por el equipo local: pasos 2 a 8 hechos. Lo más importante está en «Para corregir».
+**Turno: nube**. Actualizado el 2026-12-31 por la nube: paso 9 hecho, todo lo de «Para corregir» está arreglado. El equipo local no tiene nada que hacer hasta el paso 10.
 
 Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, juntas en `mcp-all`. La prueba anterior, con Hop 2.20 y el conector 2.7.2, queda como estaba: esta usa otras carpetas y otro puerto.
 
@@ -26,11 +26,12 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | hecho |
 | 7. Apagar el servidor con un `hop run` en marcha | local | hecho |
 | 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | hecho por el equipo local; la persona no lo ha visto en su pantalla |
-| 9. Revisar los resultados y corregir | nube | pendiente |
+| 9. Revisar los resultados y corregir | nube | hecho |
+| 10. Repetir la prueba corta con la versión corregida y la segunda parte de Live Sync | local y la persona | cuando la nube avise |
 
 ### Paso 2. Fedora: compilar Hop 2.21
 
-Hace falta un **JDK 21**, unos 8 GB libres e internet. La primera vez descarga muchas dependencias. En la nube, ya descargadas, tarda poco más de 2 minutos.
+Hace falta un **JDK 21**, unos 3 GB libres e internet. La primera vez descarga muchas dependencias. En la Fedora tardó 4 minutos y medio.
 
 ```bash
 mkdir -p ~/hop-221 && git clone --depth 1 --branch mcp-all https://github.com/michaaels/hop ~/hop-221/fuente
@@ -178,6 +179,24 @@ Hop se abrió en una pantalla virtual, con clics y capturas hechos por un guion.
 3. **El aviso al guardar tiene «Yes» como botón por defecto**, que es el que borra lo que hizo el otro. Sería más seguro «No».
 4. Durante un corte de red, solo el primer mensaje explica que el servidor no responde (paso 6).
 
+### Cómo quedó cada una
+
+1. **Arreglado.** El servidor dice ahora el id de lo que ejecuta, así que `start_execution` ya no lista la auditoría. Listarla también es más rápido: solo se leen los archivos más nuevos, una vez, y el servidor contesta la lista entera en una petición. El mensaje distingue si el servidor no llegó a arrancar el flujo o si la ubicación no lo muestra.
+2. **Arreglado.** `apply_proposal` y el manual dicen que solo se puede deshacer mientras dura la sesión.
+3. **Arreglado.** El botón por defecto es «No».
+4. **Arreglado.** Todas las respuestas dicen que no se llega al servidor y que lo que se ejecuta allí puede seguir.
+5. **Además:** si Claude deshace su cambio, sus marcas se quitan solas. Y `servidor.sh clave` avisa cuando la contraseña no lleva `ñ` ni tildes.
+
+La nube midió lo mismo con un servidor frenado hasta tardar igual que la HP Mini, con entre 66 y 90 ejecuciones guardadas:
+
+| | Antes | Ahora |
+| --- | --- | --- |
+| `list_executions` | 9 a 11 s | 2 a 3 s |
+| `start_execution` | 7 s | 2 s |
+| `start_execution`, servidor recién encendido | falla a los 30 s | 12 a 18 s |
+
+En la primera repetición apareció otro fallo de Hop, anterior a estos cambios: una ejecución deja de existir un momento cada vez que se guarda, y `get_execution` contestó que no existía. También está arreglado. Después, tres vueltas seguidas con ese servidor lento dieron 21 de 21.
+
 ## Registro
 
 - 2026-12-30 · nube · Paso 1 hecho. Compilado entero el Hop 2.21 con todas las ramas juntas. Ensayados los pasos 3 a 7 con dos instalaciones en una misma máquina, una contraseña con `ñ` y el servidor en un solo núcleo muy ocupado. Al apagar el servidor, `hop run` terminó con un error a los 9 segundos. Del paso 8 se ha ensayado que las marcas salen en el Hop de escritorio, no la conversación.
@@ -188,3 +207,4 @@ Hop se abrió en una pantalla virtual, con clics y capturas hechos por un guion.
 - 2026-12-30 · equipo local · Paso 6 hecho: 7 de 7 con la red cortada unos 95 s. Vuelven a estar activos el cable y la WiFi, y el servidor sigue en marcha. En pausa antes del paso 7, a petición de la persona.
 - 2026-12-30 · equipo local · Paso 7 hecho: `hop run` terminó con un error 8,8 s después de apagar el servidor. Servidor arrancado de nuevo, con 279 MB. MCP `hop-221` dado de alta para el paso 8.
 - 2026-12-30 · equipo local · Paso 8 hecho: marcas, aviso al guardar, deshacer y conversación con Claude, sin fallos de Live Sync. Aparecieron los fallos de «Para corregir». Memoria del servidor al final, 313 MB más 55 MB en swap. Servidor detenido con `servidor.sh para`; Hop 2.21 queda instalado en los dos equipos. Turno para la nube: paso 9.
+- 2026-12-31 · nube · Paso 9 hecho. Corregido todo lo de «Para corregir», y un fallo más que apareció al repetir la prueba. Los arreglos están en `mcp-all`. Sigue la segunda parte de Live Sync; el paso 10 las probará juntas en los dos equipos.

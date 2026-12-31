@@ -7,6 +7,7 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
   - building: `mcp-get-documentation` (6), `mcp-all-options` (7) and `mcp-manage-scope` (9);
   - `mcp-table-uses` (10), `mcp-undo-proposal` (11), `mcp-compare-files` (12) and `mcp-arrange` (16);
   - the proposal for Live Sync (5): how a person in Hop GUI and an agent can work on the same project.
+- The ones that are ready: `list-newest-executions` (1k), `remote-list-one-request` (1l) and `execution-never-gone` (1m), fixes for the execution information locations.
 - The ones that wait for something else to be merged:
   - running: `mcp-run-scope` (2), `mcp-run-remote` (3), `mcp-run-checks` (4), `mcp-execution-rows` (14) and `mcp-database-tables` (17);
   - building: `mcp-pipeline-settings` (8) and `mcp-compare-environments` (13);

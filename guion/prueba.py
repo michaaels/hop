@@ -114,8 +114,7 @@ raise SystemExit("no simulado: " + ruta)
 '''
 
 # No se apoyan en nada: están listas mientras no se publiquen
-SUELTAS = ("gui-save-asks-first", "mcp-table-uses", "mcp-undo-proposal", "mcp-compare-files",
-           "mcp-arrange")
+SUELTAS = tuple(rama for _, rama, apoyo, *_ in genera.ENTREGAS if rama and not apoyo)
 BUSCAR = "mcp-search-files"
 
 # Lo que es solo un aviso, sin código
@@ -231,14 +230,14 @@ vale(ramas(prs) == ["mcp-xml-named-secrets"] and avisos(st)[0]["title"].startswi
      "con #10276 fusionado, publica la 15 con un aviso de fallo, y sin la nota")
 
 r, st, prs, c, habia = caso(publicados=())
-vale(ramas(prs) == list(SUELTAS) and len(avisos(st)) == 5
-     and re.findall(r"\n  (\w+)\. ", r.stdout) == ["1j", "10", "11", "12", "16"],
+vale(ramas(prs) == list(SUELTAS) and len(avisos(st)) == len(SUELTAS)
+     and re.findall(r"\n  (\w+)\. ", r.stdout) == ["1j", "1k", "1l", "1m", "10", "11", "12", "16"],
      "lo que no se apoya en nada, lo publica ya, cada una con su aviso")
 vale(all(p["title"].endswith("fixes #%d" % a["number"]) and re.match("Fixes #%d[,.]" % a["number"], p["body"])
          for p, a in zip(prs, avisos(st))), "cada pull request cierra su propio aviso")
 vale(avisos(st)[0]["body"].strip().endswith("Component: Hop Gui"), "el aviso dice de qué parte de Hop es")
 r, st = corre(c, "s\n")
-vale(NADA in r.stdout and len(nuevos(st, habia)) == 5 == len(avisos(st)), "y tampoco las duplica")
+vale(NADA in r.stdout and len(nuevos(st, habia)) == len(SUELTAS) == len(avisos(st)), "y tampoco las duplica")
 r, st, prs, c, habia = caso(avisos=())
 vale(not prs and [x["title"] for x in avisos(st)] == [PROPUESTA]
      and TEXTO("5.issue") in avisos(st)[0]["body"], "la propuesta es solo un aviso, sin pull request")

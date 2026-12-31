@@ -37,6 +37,9 @@ clave() {
   read -rsp "Contraseña nueva del servidor, mejor con una ñ o una tilde: " una; echo
   read -rsp "Repítela: " otra; echo
   [ -n "$una" ] && [ "$una" = "$otra" ] || falla "No coinciden o está vacía. No se ha cambiado nada."
+  if ! printf '%s' "$una" | LC_ALL=C grep -q '[^ -~]'; then
+    echo "Aviso: no lleva ninguna ñ ni tilde, así que la prueba no comprobará esas letras. Se guarda igual."
+  fi
   echo "Convirtiendo la contraseña. En un equipo lento tarda más de un minuto."
   linea=$(cd "$HOP" && HOP_OPTIONS=-Xmx128m ./hop-encrypt.sh -server "$una" 2> /dev/null | grep '^OBF:' | tail -1)
   [ -n "$linea" ] || falla "Hop no pudo convertir la contraseña. No se ha cambiado nada."

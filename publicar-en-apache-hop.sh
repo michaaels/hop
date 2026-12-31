@@ -83,7 +83,7 @@ Fixes #ISSUE.
 Hop GUI asks before a save undoes what something else wrote to the file, such as a `git pull` or an AI agent. That goes for pipelines, workflows, text files and the SQL editor.
 
 - `FileChangeGuard` keeps the hash of the file as the tab last read or wrote it, and compares that before a save. Only what is in the file counts, so a `git checkout` and back asks nothing.
-- *No* leaves both the file and the tab as they are. *Save as* to a file that exists asks once, as before.
+- *No* leaves both the file and the tab as they are, and is what Enter answers. *Save as* to a file that exists asks once, as before.
 - With *Reload file if changed on filesystem* on, a tab with changes that aren't saved isn't reloaded. The SQL editor did that already.
 - A tab stays open when you close it, answer *Yes* to saving, and then call off the save. It closed without saving before.
 
@@ -97,6 +97,199 @@ Hop GUI asks before a save undoes what something else wrote to the file, such as
 - A new `SaveChangedFileUiTest`, with the real tabs and dialogs of a pipeline and a workflow, and `FileChangeGuardTest` and `HopGuiFileRefreshDelegateTest`.
 - Hop GUI itself on Linux, with the reload option off and on.
 - The unit tests of Hop GUI in `hop-ui`, and the UI tests of the pipeline and workflow canvas in `hop-ui-rcp`. Spotless, Checkstyle and RAT. Not Hop Web, and not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
+cat > "$carpeta/issue1k.md" <<'FIN_DEL_TEXTO'
+### Apache Hop version?
+
+SNAPSHOT-20261230
+
+### Java version?
+
+OpenJDK 21
+
+### Operating system
+
+Linux
+
+### What happened?
+
+To list the newest executions, a *Caching File* location reads every file in its folder, and each one twice. So a list takes longer with every execution that is kept, whatever the limit is. That goes for the execution information perspective, for `getExecInfo` on a Hop server and for the MCP server.
+
+I noticed it with an old laptop as the Hop server. With 66 executions kept there, a list took 7 to 10 seconds.
+
+**Steps to reproduce**
+
+1. Keep 2,000 executions in a Caching File location.
+2. List the newest 100, for example in the execution information perspective.
+
+All 2,000 files are read.
+
+**Cause**
+
+`CachingFileExecutionInfoLocation.retrieveIds` gets the limit and doesn't use it. It loads each file to filter it, and loads it again to find its children.
+
+Loading a file is slow as well. Each time a new `ObjectMapper` is made, which has to find out again how to read the classes, and `ExecutionDataSetMetaDeserializer` makes one more for each set of sample rows.
+
+I have a fix with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Hop Server
+FIN_DEL_TEXTO
+cat > "$carpeta/pr1k.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE.
+
+A *Caching File* location reads its files from the newest to the oldest, and stops when it has as many executions as asked for. The list is the same as before: an execution is dated by its file, so an older file has none that is newer.
+
+- To find an execution its file is read once, not twice.
+- A file without a date is read whatever the limit is, as only its content tells how new it is. Not every file system gives one.
+- One `ObjectMapper` reads all the files.
+
+**Worth a look in review**
+
+- The dates of all files are asked for first. On a remote file system that doesn't give them with the list of files, that can be a request for each of them. Before, each of them was read.
+
+**Tested**
+
+- New tests tell which files are read: with and without children, with a filter, without a limit, and with a file that has no date.
+- The newest 100 of 2,000 executions took 1.1 to 1.4 seconds and now take 0.1. The first time after a start it was 3.7 seconds and is now 0.4 to 0.6.
+- All unit tests of `org.apache.hop.execution`, Spotless, Checkstyle and RAT. Not the full build, and no remote file system.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
+cat > "$carpeta/issue1l.md" <<'FIN_DEL_TEXTO'
+### What would you like to happen?
+
+A *Remote location* asks its Hop server for the ids of the newest executions, and then twice for each of them: once for the execution, with the whole pipeline or workflow in it, and once for its state with the logging text. A list of 100 takes 201 requests.
+
+It also filters after reading. For a list of 100 it looks at the newest 1,000 executions and no further, while a database location searches all it has.
+
+I would like `getExecInfo` to have a type that gives a list in one answer, with the filters of the execution information perspective, and a Remote location that uses it. A Remote location on a server that doesn't have it yet should keep working.
+
+I have this with tests, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Hop Server
+FIN_DEL_TEXTO
+cat > "$carpeta/pr1l.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE.
+
+`getExecInfo` has a new type `LIST`: the newest executions with their state in one answer, without the pipeline or workflow itself and its logging text. The server applies the filters of the execution information perspective. A *Remote location* uses it, so a list takes one request.
+
+- A server from before 2.21 answers with an error. The location then asks for the executions one by one, as before. That server logs the error each time.
+- A text that can be part of a date is compared on this side, as the server can be in another time zone. When that leaves too few, or a selector filters on something else, the location asks once more, for ten times as many. That is how far it looked before.
+- It lists the executions that another one started too, when it is asked for them and the location on the server can.
+- The manual describes the new type.
+
+**Worth a look in review**
+
+- The newer JSON API of the server doesn't have this. I can add it there as well.
+
+**Tested**
+
+- A new `RemoteExecutionInfoLocationTest` lists from a Hop server inside the test and tells what was requested: with filters, with a date, from a server without the type, and when there is no answer.
+- A list of 50 from a server on the same computer took 0.6 to 1.9 seconds, and now takes 0.1 to 0.5.
+- All unit tests of `org.apache.hop.execution` and `org.apache.hop.www`, Spotless, Checkstyle and RAT. Not the full build.
+
+------------------------
+
+- [ ] Run `mvn clean install apache-rat:check` to make sure basic checks pass. A more thorough check will be performed on your pull request automatically.
+- [x] If you have a group of commits related to the same change, please squash your commits into one and force push your branch using `git rebase -i`.
+- [x] Mention the appropriate issue in your description (for example: `addresses #123`), if applicable.
+
+To make clear that you license your contribution under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+you have to acknowledge this by using the following check-box.
+
+- [ ] I hereby declare this contribution to be licensed under the [Apache License Version 2.0, January 2004](http://www.apache.org/licenses/LICENSE-2.0)
+- [ ] In any other case, please file an [Apache Individual Contributor License Agreement](https://www.apache.org/licenses/icla.pdf).
+FIN_DEL_TEXTO
+cat > "$carpeta/issue1m.md" <<'FIN_DEL_TEXTO'
+### Apache Hop version?
+
+SNAPSHOT-20261230
+
+### Java version?
+
+OpenJDK 21
+
+### Operating system
+
+Linux
+
+### What happened?
+
+Each time a *Caching File* location saves an execution, that execution is gone for a moment. Whoever looks for it then finds nothing: the execution information perspective, `getExecInfo` on a Hop server, or the MCP server. A running pipeline or workflow is saved every few seconds.
+
+I noticed it with a Hop server that I had slowed down for a test. The test started a workflow there with the MCP server, asked how it went, and got the answer that there is no such execution.
+
+**Steps to reproduce**
+
+1. Save an execution over and over in one thread.
+2. Read it with `getExecution` in another thread.
+
+Now and then the second one gets `null`.
+
+**Cause**
+
+`CacheEntry.writeToDisk` writes the new file next to the old one, deletes the old one, and then renames the new one. Between the last two there is no file.
+
+`ConfigFileSerializer` had the same problem with the configuration files of Hop, and replaces them in one step now.
+
+I have a fix with a test, and a pull request follows.
+
+### Issue Priority
+
+Priority: 3
+
+### Issue Component
+
+Component: Hop Server
+FIN_DEL_TEXTO
+cat > "$carpeta/pr1m.md" <<'FIN_DEL_TEXTO'
+Fixes #ISSUE.
+
+A *Caching File* location puts the new file of an execution in the place of the old one in one step, so whoever reads it meanwhile gets the old one or the new one.
+
+- `HopVfs.replaceFile` does that for files on a local disk. On other file systems it still is a delete and a move.
+- When the step is refused, it also falls back to that. Windows can do so while somebody has the file open.
+
+**Tested**
+
+- A new test reads an execution while another thread saves it 300 times. It failed before, and passes now.
+- `HopVfsMoveFileTest` replaces a file on a local disk, and on a file system that can't rename.
+- With the slow Hop server where I found this: three rounds of runs, stops and reads, without a failure.
+- All unit tests of `org.apache.hop.execution` and `org.apache.hop.core.vfs`, Spotless, Checkstyle and RAT. Not the full build, and not Windows.
 
 ------------------------
 
@@ -142,7 +335,7 @@ When a tab reads its file again because something else changed it, the canvas ma
 
 - `CanvasChanges` compares the pipeline or workflow before and after the reload: transforms or actions by name, with their settings and error handling, and hops. Where something is on the canvas doesn't count, and what was only renamed is changed, not new.
 - The painters draw the marks, so Hop Web has them as well. They look like the ones of the visual diff in the git perspective.
-- The marks of several reloads add up. A click on the empty canvas removes them.
+- The marks of several reloads add up. A click on the empty canvas removes them, and so does putting something back as it was, such as when the agent undoes its change.
 - The tooltip of a marked transform or action says that it was added or changed outside of the tab.
 
 **Worth a look in review**
@@ -260,15 +453,17 @@ Part of #10277 and #9052, the second step named there: the run scope with the re
 
 `start_execution` now also takes a run configuration with the remote engine, so an agent can run a pipeline or workflow on a Hop server, read how it went and stop it.
 
-- The run configuration names the execution information location that shows what the server records: a *Remote location* on that server, or one that both reach, such as a database. The server records a run under an id of its own. It is found there by the id of its container, and that is the id the tools use.
+- The run configuration names the execution information location that shows what the server records: a *Remote location* on that server, or one that both reach, such as a database. The server records a run under an id of its own, and that is the id the tools use. The server now tells it with the status. A server that is older is searched for it.
 - Before anything is sent, the server has to answer and the location has to be readable. The message tells what is wrong, for example `answers with HTTP status 401`.
 - The remote engines stop following a run after one request that fails, while it goes on at the server. `McpRemoteRun` keeps asking, for up to 10 minutes of silence, and repeats a stop until the run has ended.
-- Hop's client for a server waits for up to 3 minutes when nothing comes back, as behind a connection that is down. `McpServerWait` gives a server 15 seconds to answer. What is read from it can take longer, as long as it answers when it is asked for its status. The tools say then that the server doesn't answer, and not how the execution goes.
+- Hop's client for a server waits for up to 3 minutes when nothing comes back, as behind a connection that is down. `McpServerWait` gives a server 15 seconds to answer. What is read from it can take longer, as long as it answers when it is asked for its status. The tools say then that the server doesn't answer or can't be reached, and that what runs there can go on.
 - What still runs on the server is stopped when `hop mcp serve` ends, also by a signal.
 
-**One change in the engine**
+**Two changes in the engine**
 
-`ExecutionBuilder.executionParentId` took the servlet that starts a run for its parent execution. So everything a Hop server ran was left out of lists without children, in `list_executions` and wherever else only parents are listed. It is a commit of its own, and I can open a separate pull request for it if you prefer.
+The status of a pipeline or workflow on a Hop server has `execution_id`, the id of its execution in an execution information location. Without it, a run could only be found by reading the newest executions of that location. On an old laptop as the Hop server, with 66 executions kept, that took longer than `start_execution` waits.
+
+`ExecutionBuilder.executionParentId` took the servlet that starts a run for its parent execution. So everything a Hop server ran was left out of lists without children, in `list_executions` and wherever else only parents are listed. Each is a commit of its own, and I can open a separate pull request for them if you prefer.
 
 **Worth a look in review**
 
@@ -278,10 +473,11 @@ Part of #10277 and #9052, the second step named there: the run scope with the re
 
 **Tested**
 
-- `McpRemoteRunTest` runs pipelines and workflows on a Hop server inside the tests: a login that is refused, a server that is silent for 3 seconds, one that takes connections and never answers, one that forgot the run, a pipeline it can't get ready, and the end of `hop mcp serve`.
+- `McpRemoteRunTest` runs pipelines and workflows on a Hop server inside the tests: a login that is refused, a server that is silent for 3 seconds, one that takes connections and never answers, one that forgot the run, a pipeline it can't get ready, one that keeps 150 other executions, one that doesn't tell the id, and the end of `hop mcp serve`.
 - The second mcp integration test starts a Hop server and uses it.
 - Against Hop servers in processes of their own, 2.21 from this branch and the 2.20 release, with a Caching File, a File and a database location.
-- The network cut for 20 seconds during a run: it is still followed and stopped after that.
+- With that old laptop as the Hop server: runs that go well and that fail, stops, sessions that end halfway, and the network cut for 95 seconds. Every run is still followed and stopped after that.
+- With a server slowed down as much as that laptop, together with the fixes for the lists of a Caching File and a Remote location: `start_execution` gave up after 30 seconds when the server had just started, and now takes 12 to 18. Once the server had warmed up it took 7 seconds, and now takes 2.
 - 16 abrupt ends of `hop mcp serve`, of 4 kinds: nothing was left running on the server. 40 stops right after the start: all of them stopped.
 - All unit tests of `hop-engine` and `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
 
@@ -926,6 +1122,9 @@ FIN_DEL_TEXTO
 # entrega|rama|en qué se apoya|título del aviso|título del pull request|qué es
 cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
 1j|gui-save-asks-first||[Bug]: Hop GUI: saving a tab silently undoes what something else wrote to its file|Hop GUI asks before a save undoes what something else wrote, fixes #ISSUE|Que Hop pregunte antes de pisar un archivo que cambió otro
+1k|list-newest-executions||[Bug]: Listing the newest executions of a Caching File location reads all of them, twice|A Caching File location only reads the newest executions it lists, fixes #ISSUE|Que listar la auditoría no se vuelva lento al crecer
+1l|remote-list-one-request||[Feature Request]: List the executions of a Remote location with one request|A Remote location lists its executions with one request, fixes #ISSUE|Listar la auditoría de un servidor con una sola petición
+1m|execution-never-gone||[Bug]: An execution is gone for a moment each time a Caching File location saves it|An execution is there while a Caching File location saves it, fixes #ISSUE|Que una ejecución no desaparezca mientras se guarda
 19|gui-mark-changes|gui-save-asks-first|[Feature Request]: Hop GUI: mark what something else changed in the file of a tab|Hop GUI marks what something else changed in the file of a tab, fixes #ISSUE|Live Sync: ver en el lienzo lo que cambia el agente
 5|||[Feature Request]: Hop GUI: a person and an agent in the same project||Propuesta de Live Sync, sin código
 2|mcp-run-scope|10274||hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277|Ejecutar y parar flujos en local

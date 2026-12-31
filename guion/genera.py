@@ -26,6 +26,18 @@ ENTREGAS = [
      "[Bug]: Hop GUI: saving a tab silently undoes what something else wrote to its file",
      "Hop GUI asks before a save undoes what something else wrote, fixes #ISSUE",
      "Que Hop pregunte antes de pisar un archivo que cambió otro"),
+    ("1k", "list-newest-executions", "",
+     "[Bug]: Listing the newest executions of a Caching File location reads all of them, twice",
+     "A Caching File location only reads the newest executions it lists, fixes #ISSUE",
+     "Que listar la auditoría no se vuelva lento al crecer"),
+    ("1l", "remote-list-one-request", "",
+     "[Feature Request]: List the executions of a Remote location with one request",
+     "A Remote location lists its executions with one request, fixes #ISSUE",
+     "Listar la auditoría de un servidor con una sola petición"),
+    ("1m", "execution-never-gone", "",
+     "[Bug]: An execution is gone for a moment each time a Caching File location saves it",
+     "An execution is there while a Caching File location saves it, fixes #ISSUE",
+     "Que una ejecución no desaparezca mientras se guarda"),
     ("19", "gui-mark-changes", "gui-save-asks-first",
      "[Feature Request]: Hop GUI: mark what something else changed in the file of a tab",
      "Hop GUI marks what something else changed in the file of a tab, fixes #ISSUE",
@@ -88,6 +100,9 @@ ENTREGAS = [
 # De qué parte de Hop es cada aviso, cuando no es del MCP
 COMPONENTES = {
     "1j": "Component: Hop Gui",
+    "1k": "Component: Hop Server",
+    "1l": "Component: Hop Server",
+    "1m": "Component: Hop Server",
     "5": "Component: AI, Component: Hop Gui",
     "19": "Component: Hop Gui",
 }
