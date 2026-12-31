@@ -21,6 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.apache.hop.core.gui.CanvasChanges.Change;
 import org.apache.hop.core.gui.CanvasChanges.Parts;
 import org.apache.hop.junit.rules.RestoreHopEngineEnvironmentExtension;
@@ -123,6 +126,24 @@ class CanvasChangesTest {
     assertNull(changes.of("Read"));
     assertNull(changes.of("Write"));
     assertNull(changes.of("Read", "Write"));
+  }
+
+  @Test
+  void allThatChangedHasWhatWasDeletedToo() {
+    TransformMeta read = pipeline.findTransform("Read");
+    TransformMeta count = new TransformMeta("Count", new DummyMeta());
+    read.setDescription("The orders of today");
+    pipeline.removePipelineHop(0);
+    pipeline.addTransform(count);
+    pipeline.addPipelineHop(new PipelineHopMeta(read, count));
+
+    Map<String, Change> all = new LinkedHashMap<>();
+    all.put("Count", Change.ADDED);
+    all.put("Read", Change.CHANGED);
+    all.put("Read \u2192 Count", Change.ADDED);
+    all.put("Read \u2192 Write", Change.DELETED);
+    assertEquals(List.copyOf(all.entrySet()), List.copyOf(changes().all().entrySet()));
+    assertEquals(Map.of(), CanvasChanges.NONE.all());
   }
 
   @Test

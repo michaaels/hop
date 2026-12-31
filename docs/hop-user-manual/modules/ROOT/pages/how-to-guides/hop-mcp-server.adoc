@@ -190,7 +190,9 @@ With the *Propose tools*, the assistant can work out a change to a pipeline, a w
 The server checks the proposal and keeps it with a diff; nothing is written to the project.
 
 With the *Apply tools* as well, the assistant can write a proposal to the project once you agree to it.
-Leave them off to make every change yourself, for example in Hop GUI.
+Leave them off to decide on every change in Hop GUI: open the project there and choose *Tools* -> *Proposals of AI agents*.
+That window shows what each proposal changes, and has buttons to apply or reject it.
+See xref:hop-tools/hop-mcp.adoc#_proposals_in_hop_gui[Proposals in Hop GUI].
 
 It is good practice to keep the read-only setup as it is and create a second MCP configuration for changes.
 Create an MCP configuration named `changes` with the same knowledge store, and check *Propose tools* and *Apply tools*.

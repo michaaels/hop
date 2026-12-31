@@ -35,8 +35,8 @@ import java.util.function.Predicate;
  * alone gets and lists it: over HTTP the caller that made it, over STDIO the one client (owner
  * {@code null}). An owner has no more than {@link #MAX_PROPOSALS} and the server no more than
  * {@link #MAX_TOTAL}; the oldest goes first. A proposal is forgotten once it is applied or
- * rejected. What undoes an applied one is kept the same way, for as long as a new proposal is.
- * Nothing is kept once the server stops.
+ * rejected. What undoes an applied one is kept the same way, for as long as a new proposal is, and
+ * so is what a person decided on one in Hop GUI. Nothing is kept once the server stops.
  */
 public final class McpProposals {
   public static final int MAX_PROPOSALS = 100;
@@ -47,6 +47,9 @@ public final class McpProposals {
   private final Clock clock;
   private final Map<String, Owned<McpProposal>> proposals = new LinkedHashMap<>();
   private final Map<String, Owned<Applied>> applied = new LinkedHashMap<>();
+  private final Map<String, Owned<Decision>> decisions = new LinkedHashMap<>();
+  private volatile Runnable listener = () -> {};
+  private volatile boolean reviewed;
 
   public McpProposals(Duration expiry) {
     this(expiry, Clock.systemUTC());
@@ -75,6 +78,7 @@ public final class McpProposals {
     McpProposal proposal =
         factory.apply(new Stamp(UUID.randomUUID().toString(), now, now.plus(expiry)));
     proposals.put(proposal.id(), new Owned<>(owner, proposal.expires(), proposal));
+    listener.run();
     return proposal;
   }
 
@@ -104,6 +108,7 @@ public final class McpProposals {
                 before,
                 hash)));
     proposals.remove(proposal.id());
+    listener.run();
     return until;
   }
 
@@ -153,8 +158,47 @@ public final class McpProposals {
     McpProposal proposal = get(owner, id);
     if (proposal != null) {
       proposals.remove(id);
+      listener.run();
     }
     return proposal;
+  }
+
+  /**
+   * Tell somebody that proposals were added or removed. An expired one isn't told.
+   *
+   * @param listener what to run, which has to return at once
+   */
+  void setListener(Runnable listener) {
+    this.listener = listener;
+  }
+
+  /** Whether Hop GUI shows the proposals to a person, who can decide on them there. */
+  boolean isReviewed() {
+    return reviewed;
+  }
+
+  void setReviewed(boolean reviewed) {
+    this.reviewed = reviewed;
+  }
+
+  /** Remember what a person decided in Hop GUI, for whoever made the proposal. */
+  synchronized void decided(String owner, McpProposal proposal, boolean accepted) {
+    Instant now = clock.instant();
+    makeRoom(decisions, owner, now);
+    decisions.put(
+        proposal.id(),
+        new Owned<>(
+            owner, now.plus(expiry), new Decision(proposal.id(), proposal.path(), accepted)));
+  }
+
+  /** What a person decided on a proposal in Hop GUI, or null. */
+  synchronized Decision getDecision(String owner, String id) {
+    return get(decisions, owner, id);
+  }
+
+  /** What a person decided in Hop GUI, oldest first. */
+  synchronized List<Decision> listDecisions(String owner) {
+    return list(decisions, owner);
   }
 
   /** The proposals of the one client. */
@@ -168,9 +212,13 @@ public final class McpProposals {
    * @param owner who asks, or null for the one client over STDIO
    */
   public synchronized List<McpProposal> list(String owner) {
-    forgetExpired(proposals, clock.instant());
-    List<McpProposal> list = new ArrayList<>();
-    for (Owned<McpProposal> owned : proposals.values()) {
+    return list(proposals, owner);
+  }
+
+  private <T> List<T> list(Map<String, Owned<T>> kept, String owner) {
+    forgetExpired(kept, clock.instant());
+    List<T> list = new ArrayList<>();
+    for (Owned<T> owned : kept.values()) {
       if (Objects.equals(owner, owned.owner())) {
         list.add(owned.value());
       }
@@ -205,6 +253,26 @@ public final class McpProposals {
   }
 
   private record Owned<T>(String owner, Instant expires, T value) {}
+
+  /**
+   * What a person decided on a proposal in Hop GUI.
+   *
+   * @param id the id of the proposal
+   * @param path the file, relative to the project home
+   * @param applied false when it was rejected
+   */
+  record Decision(String id, String path, boolean applied) {
+    /** In words for the client that made the proposal. */
+    String describe() {
+      return "A person "
+          + (applied ? "applied" : "rejected")
+          + " proposal '"
+          + id
+          + "' for '"
+          + path
+          + "' in Hop GUI";
+    }
+  }
 
   /**
    * An applied proposal, as far as undoing it needs.

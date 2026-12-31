@@ -68,6 +68,12 @@ public final class McpToolSet implements AutoCloseable {
   private final McpManageTools manageTools;
 
   /**
+   * The proposals of the one client over STDIO, for a person who decides on them. Null when nothing
+   * is proposed.
+   */
+  @Getter private final McpProposalReview review;
+
+  /**
    * @param scopes the scopes to serve
    * @param projectName the name of the project, or null for none: the read tools serve its nodes of
    *     the knowledge store
@@ -141,6 +147,7 @@ public final class McpToolSet implements AutoCloseable {
         asked.contains(McpScope.APPLY) && proposeTools != null
             ? new McpApplyTools(proposeTools, logging)
             : null;
+    review = proposeTools == null ? null : new McpProposalReview(proposeTools, logging);
     runTools =
         asked.contains(McpScope.RUN) && project
             ? new McpRunTools(
