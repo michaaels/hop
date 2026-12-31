@@ -83,9 +83,9 @@ public final class McpRedactor {
   /** Encodes the same password to the same text, so that two encoded passwords can be compared. */
   private static final HopTwoWayPasswordEncoder COMPARABLE_ENCODER = new HopTwoWayPasswordEncoder();
 
-  /** An element with text and no child elements, on one line: name, attributes, text. */
+  /** An element with text and no child elements: name, attributes, text. */
   private static final Pattern ELEMENT =
-      Pattern.compile("<([A-Za-z_][\\w.:-]*)(\\s[^<>]*)?>([^<\\r\\n]+)</\\1>");
+      Pattern.compile("<([A-Za-z_][\\w.:-]*)(\\s[^<>]*)?>([^<]++)</\\1>");
 
   /**
    * A text in JSON, on one line: a key, what is between it and its value, and the value when that
@@ -156,6 +156,9 @@ public final class McpRedactor {
   private final McpNamedValues namedValues =
       new McpNamedValues(this::isSecretName, this::redactCredentials);
 
+  private final McpNamedSecrets namedSecrets =
+      new McpNamedSecrets(this::isSecretName);
+
   private final List<Pattern> patterns;
   private final Pattern encodedPassword;
 
@@ -217,7 +220,7 @@ public final class McpRedactor {
     StringBuilder redacted = new StringBuilder();
     while (matcher.find()) {
       String replacement =
-          matches(matcher.group(1))
+          matches(matcher.group(1)) && !matcher.group(3).isBlank()
               ? matcher.group().substring(0, matcher.start(3) - matcher.start())
                   + REDACTED
                   + "</"
@@ -801,11 +804,11 @@ public final class McpRedactor {
   }
 
   /**
-   * A log or a message without credentials.
+   * A log, a script or a setting without credentials.
    *
    * @param secrets values it may not show, see {@link #secretValues}
    */
   String redactLog(String text, Set<String> secrets) {
-    return redactXml(CredentialRedactor.redact(text, secrets));
+    return redactXml(namedSecrets.redact(CredentialRedactor.redact(text, secrets)));
   }
 }
