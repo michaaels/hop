@@ -2,7 +2,7 @@
 
 Punto de encuentro entre la sesión de Claude de la **nube** y la del **equipo local**. Quien empieza lee este archivo; quien termina un paso lo actualiza.
 
-**Turno: equipo local**, a partir del paso 2. Actualizado el 2026-12-30 por la nube.
+**Turno: nube**, paso 9. Actualizado el 2026-12-30 por el equipo local: pasos 2 a 8 hechos. Lo más importante está en «Para corregir».
 
 Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, juntas en `mcp-all`. La prueba anterior, con Hop 2.20 y el conector 2.7.2, queda como estaba: esta usa otras carpetas y otro puerto.
 
@@ -25,7 +25,7 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | 5. Prueba automática, tres vueltas | local | hecho |
 | 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | hecho |
 | 7. Apagar el servidor con un `hop run` en marcha | local | hecho |
-| 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | pendiente |
+| 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | hecho por el equipo local; la persona no lo ha visto en su pantalla |
 | 9. Revisar los resultados y corregir | nube | pendiente |
 
 ### Paso 2. Fedora: compilar Hop 2.21
@@ -161,7 +161,22 @@ Paso 7:
 
 Notas del paso 8:
 
-- …
+Hop se abrió en una pantalla virtual, con clics y capturas hechos por un guion. La petición del punto 3 se hizo tal cual a Claude Code, en una sesión que solo podía usar `hop-221`. Los puntos 5 y 6 se manejaron con sesiones MCP de un guion.
+
+- **La conversación funcionó.** En 36 s, Claude cambió el pipeline, lo ejecutó en la HP Mini y contestó que salen 10 filas.
+- **Las marcas salen bien:** amarilla en «Filas», y verdes en el paso nuevo y sus dos conexiones, 1,3 s después del cambio. Un clic en un hueco las quita, y también abre el menú normal de Hop. «Fin», que Claude solo movió, no lleva marca.
+- **Los cambios sin guardar se respetan.** La pestaña conservó lo suyo, y al guardar Hop avisó de que el archivo había cambiado. Con «Yes» se guarda la versión de la pestaña y se pierde lo de Claude.
+- **`undo_proposal` funciona** dentro de la misma sesión, con la pestaña limpia y también con cambios sin guardar. Con la pestaña limpia, Hop la recarga, y «Filas» sigue con su marca amarilla aunque vuelva a estar como antes.
+
+## Para corregir
+
+1. **`start_execution` falla cuando la auditoría crece, aunque el flujo termine bien.** Con 63 y 64 ejecuciones guardadas falló dos veces seguidas: «The pipeline is stopped, as execution information location 'auditoria HP Mini' didn't show it within 30 seconds». Pero el registro del servidor muestra que las dos terminaron bien, con sus 10 filas. Después funcionó en 8,6 y 7,6 s, y también desde Claude.
+   - La causa probable es lo que tarda en listar la auditoría: entre 7 y 10 s por cada `list_executions`, con 66 archivos y menos de 1 MB. `McpRemoteRun` la lista antes de enviar el flujo y otra vez para encontrarlo, con y sin hijas, dentro del mismo plazo de 30 s (`requireLocation`, `find` y `McpExecutionTools.newestIds`).
+   - Con más ejecuciones guardadas irá a peor. Explica también que el historial tardara cada vez más en el paso 5.
+   - El mensaje confunde: dice que se paró y propone revisar la ubicación, que está bien.
+2. **`undoUntil` promete una hora, pero solo vale en esa sesión.** Otra sesión MCP, unos segundos después, contesta que no hay nada que deshacer. En la prueba, Claude le dijo a la persona que podía deshacerlo durante una hora, y al cerrar la conversación ya no se puede.
+3. **El aviso al guardar tiene «Yes» como botón por defecto**, que es el que borra lo que hizo el otro. Sería más seguro «No».
+4. Durante un corte de red, solo el primer mensaje explica que el servidor no responde (paso 6).
 
 ## Registro
 
@@ -172,3 +187,4 @@ Notas del paso 8:
 - 2026-12-30 · equipo local · Paso 5 hecho: tres vueltas seguidas, 21 de 21 en cada una, y `NullPointerException en el registro: 0`. Antes hubo tres intentos fallidos porque la contraseña no coincidía.
 - 2026-12-30 · equipo local · Paso 6 hecho: 7 de 7 con la red cortada unos 95 s. Vuelven a estar activos el cable y la WiFi, y el servidor sigue en marcha. En pausa antes del paso 7, a petición de la persona.
 - 2026-12-30 · equipo local · Paso 7 hecho: `hop run` terminó con un error 8,8 s después de apagar el servidor. Servidor arrancado de nuevo, con 279 MB. MCP `hop-221` dado de alta para el paso 8.
+- 2026-12-30 · equipo local · Paso 8 hecho: marcas, aviso al guardar, deshacer y conversación con Claude, sin fallos de Live Sync. Aparecieron los fallos de «Para corregir». Memoria del servidor al final, 313 MB más 55 MB en swap. Servidor detenido con `servidor.sh para`; Hop 2.21 queda instalado en los dos equipos. Turno para la nube: paso 9.
