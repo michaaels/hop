@@ -128,6 +128,12 @@ class McpCheckToolsTest {
                   "Loads " + variables.resolve("${DAY} with ${DB_PASSWORD}"),
                   transformMeta));
         }
+        case "calls" ->
+            remarks.add(
+                new CheckResult(
+                    ICheckResult.TYPE_RESULT_WARNING,
+                    "Calls with " + variables.resolve("${API_KEY}"),
+                    transformMeta));
         default ->
             remarks.add(
                 new CheckResult(ICheckResult.TYPE_RESULT_ERROR, "No such table", transformMeta));
@@ -199,6 +205,7 @@ class McpCheckToolsTest {
     PipelineMeta meta = new PipelineMeta();
     meta.setName("checked");
     meta.addParameterDefinition("DAY", "monday", "The day to load");
+    meta.addParameterDefinition("API_KEY", "key-0f-the-file", "");
     TransformMeta previous = null;
     for (String name : names) {
       TransformMeta transform = new TransformMeta("McpTestChecks", name, new ChecksMeta());
@@ -263,6 +270,15 @@ class McpCheckToolsTest {
     assertEquals(1, result.path("errors").asInt());
     assertEquals(1, result.path("warnings").asInt());
     assertFalse(result.has("note"));
+  }
+
+  /** It is no variable of the project. */
+  @Test
+  void theSecretInAParameterIsntTold() throws Exception {
+    pipeline("load.hpl", "calls");
+    assertEquals(
+        List.of("warning in transform 'calls' (McpTestChecks): Calls with ********"),
+        findings(verify(tools, "load.hpl")));
   }
 
   @Test

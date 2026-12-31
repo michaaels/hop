@@ -197,8 +197,8 @@ final class McpCheckTools {
             arguments -> testConnection(arguments, owner)));
   }
 
-  /** A pipeline or workflow that can be verified. */
-  private record Checked(List<String> parts, Check check, Runnable cancel) {
+  /** A pipeline or workflow that can be verified, with the variables it has then. */
+  private record Checked(List<String> parts, IVariables variables, Check check, Runnable cancel) {
     /** Hop's own checks, which add what they find to the remarks. */
     interface Check {
       void run(List<ICheckResult> remarks, IProgressMonitor monitor);
@@ -240,7 +240,8 @@ final class McpCheckTools {
     synchronized (remarks) {
       found = List.copyOf(remarks);
     }
-    return result(file.path(), found, note);
+    // The default value of a parameter can be a secret as well
+    return result(file.path(), found, note, redactor.secretValues(checked.variables()));
   }
 
   private Checked checked(McpProposeTools.ProjectFile file) throws HopException {
@@ -253,6 +254,7 @@ final class McpCheckTools {
       giveDefaults(meta, own);
       return new Checked(
           meta.getTransforms().stream().map(McpCheckTools::part).toList(),
+          own,
           (remarks, monitor) ->
               meta.checkTransforms(remarks, false, monitor, own, metadataProvider),
           () -> cancelQueries(meta));
@@ -262,6 +264,7 @@ final class McpCheckTools {
     giveDefaults(meta, own);
     return new Checked(
         meta.getActions().stream().map(McpCheckTools::partOf).toList(),
+        own,
         (remarks, monitor) -> meta.checkActions(remarks, false, monitor, own, metadataProvider),
         () -> {});
   }
@@ -282,8 +285,8 @@ final class McpCheckTools {
     }
   }
 
-  private Map<String, Object> result(String path, List<ICheckResult> remarks, String note) {
-    Set<String> secrets = redactor.secretValues(variables);
+  private Map<String, Object> result(
+      String path, List<ICheckResult> remarks, String note, Set<String> secrets) {
     List<Map<String, Object>> findings = new ArrayList<>();
     int errors = 0;
     int warnings = 0;
