@@ -529,7 +529,7 @@ So when files are excluded, `list_executions` and `get_execution` only serve wha
 A Hop server older than 2.21 records what it runs as if something else had started it: `list_executions` only lists that with `children`.
 
 When the server can't be reached for a while, `hop mcp serve` keeps asking it for up to 10 minutes, and a stop is asked for again until it arrives.
-With a _Remote location_, `get_execution` can't tell how the execution goes meanwhile: within 30 seconds it says that the server doesn't answer.
+With a _Remote location_, `get_execution` can't tell how the execution goes meanwhile: within 30 seconds it says that the server doesn't answer or can't be reached.
 What runs there can still go on.
 When `hop mcp serve` ends, it stops what still runs on the server too.
 When it is killed, that goes on there.

@@ -132,6 +132,7 @@ public class GetPipelineStatusServlet extends BaseHttpServlet implements IHopSer
           HopServerPipelineStatus pipelineStatus =
               new HopServerPipelineStatus(
                   pipelineName, entry.getId(), pipeline.getStatusDescription());
+          pipelineStatus.setExecutionId(pipeline.getLogChannelId());
           pipelineStatus.setFirstLoggingLineNr(startLineNr);
           pipelineStatus.setLastLoggingLineNr(lastLineNr);
           pipelineStatus.setLogDate(new Date());

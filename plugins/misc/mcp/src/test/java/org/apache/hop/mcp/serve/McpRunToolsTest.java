@@ -568,6 +568,11 @@ class McpRunToolsTest {
     }
 
     @Override
+    public String whyGivenUp(Duration waited) {
+      return "it hangs";
+    }
+
+    @Override
     public void stop() {
       throw new IllegalStateException("It doesn't listen");
     }

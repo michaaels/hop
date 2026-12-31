@@ -24,6 +24,8 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.hop.core.exception.HopException;
+import org.apache.hop.core.failure.FailureCategory;
+import org.apache.hop.core.failure.FailureClassifier;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.www.RemoteHopServer;
 
@@ -62,7 +64,11 @@ final class McpServerWait {
       super("Hop server '" + server.getName() + "' doesn't answer");
     }
 
-    /** Without the line breaks Hop puts around a message. */
+    private SilentServerException(RemoteHopServer server, HopException unreachable) {
+      super("Hop server '" + server.getName() + "' can't be reached", unreachable);
+    }
+
+    /** Without the cause, and the line breaks Hop puts around a message. */
     @Override
     public String getMessage() {
       return getSuperMessage().trim();
@@ -92,6 +98,12 @@ final class McpServerWait {
       } catch (TimeoutException e) {
         RemoteHopServer slow = server.get();
         ask(slow, () -> slow.requestServerStatus(variables));
+      } catch (HopException e) {
+        // Refused at once, such as when this computer knows that its network is down
+        if (FailureClassifier.classify(e) == FailureCategory.CONNECTIVITY) {
+          throw new SilentServerException(server.get(), e);
+        }
+        throw e;
       }
     }
   }

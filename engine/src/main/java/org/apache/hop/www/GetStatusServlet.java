@@ -131,6 +131,7 @@ public class GetStatusServlet extends BaseHttpServlet implements IHopServerPlugi
 
           HopServerPipelineStatus pipelineStatus =
               new HopServerPipelineStatus(entry.getName(), entry.getId(), statusDescription);
+          pipelineStatus.setExecutionId(pipeline.getLogChannelId());
           pipelineStatus.setLogDate(new Date());
           pipelineStatus.setExecutionStartDate(pipeline.getExecutionStartDate());
           pipelineStatus.setExecutionEndDate(pipeline.getExecutionEndDate());
@@ -143,6 +144,7 @@ public class GetStatusServlet extends BaseHttpServlet implements IHopServerPlugi
           String status = workflow.getStatusDescription();
           HopServerWorkflowStatus workflowStatus =
               new HopServerWorkflowStatus(entry.getName(), entry.getId(), status);
+          workflowStatus.setExecutionId(workflow.getLogChannelId());
           workflowStatus.setLogDate(new Date());
           workflowStatus.setExecutionStartDate(workflow.getExecutionStartDate());
           workflowStatus.setExecutionEndDate(workflow.getExecutionEndDate());

@@ -180,6 +180,7 @@ class HopServerWorkflowStatusTest {
         Arrays.asList(
             "WorkflowName",
             "Id",
+            "ExecutionId",
             "StatusDescription",
             "ErrorDescription",
             "LogDate",

@@ -41,6 +41,10 @@ public class HopServerPipelineStatus {
   public static final String XML_TAG = "pipeline-status";
   private static final String CONST_TRANSFORM_STATUS = "transform_status_list";
   private String id;
+
+  /** The id of the execution in an execution information location: older servers don't send it. */
+  private String executionId;
+
   private String pipelineName;
   private String statusDescription;
   private String errorDescription;
@@ -97,6 +101,7 @@ public class HopServerPipelineStatus {
     xml.append(XmlHandler.openTag(XML_TAG)).append(Const.CR);
     xml.append("  ").append(XmlHandler.addTagValue("pipeline_name", pipelineName));
     xml.append("  ").append(XmlHandler.addTagValue("id", id));
+    xml.append("  ").append(XmlHandler.addTagValue("execution_id", executionId));
     xml.append("  ").append(XmlHandler.addTagValue("status_desc", statusDescription));
     xml.append("  ").append(XmlHandler.addTagValue("error_desc", errorDescription));
     xml.append("  ").append(XmlHandler.addTagValue("log_date", XmlHandler.date2string(logDate)));
@@ -134,6 +139,7 @@ public class HopServerPipelineStatus {
   public HopServerPipelineStatus(Node pipelineStatusNode) throws HopException {
     this();
     id = XmlHandler.getTagValue(pipelineStatusNode, "id");
+    executionId = XmlHandler.getTagValue(pipelineStatusNode, "execution_id");
     pipelineName = XmlHandler.getTagValue(pipelineStatusNode, "pipeline_name");
     statusDescription = XmlHandler.getTagValue(pipelineStatusNode, "status_desc");
     errorDescription = XmlHandler.getTagValue(pipelineStatusNode, "error_desc");
@@ -246,6 +252,14 @@ public class HopServerPipelineStatus {
    */
   public void setErrorDescription(String errorDescription) {
     this.errorDescription = errorDescription;
+  }
+
+  public String getExecutionId() {
+    return executionId;
+  }
+
+  public void setExecutionId(String executionId) {
+    this.executionId = executionId;
   }
 
   public ExecutionFailure getFailure() {

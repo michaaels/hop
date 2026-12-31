@@ -81,6 +81,9 @@ final class McpRuns implements AutoCloseable {
     /** Whether it got going, so that its execution information location knows it. */
     boolean isRecorded();
 
+    /** What there was to wait for, when it has no id after this long. */
+    String whyGivenUp(Duration waited);
+
     /** Stop it, also when it is still starting. */
     void stop();
   }

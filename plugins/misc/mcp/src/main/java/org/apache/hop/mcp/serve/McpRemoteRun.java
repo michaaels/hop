@@ -39,8 +39,9 @@ import org.apache.hop.www.RemoteHopServer;
 
 /**
  * A pipeline or workflow on a Hop server: a remote engine of Hop sends it there and starts it. The
- * server records it under an id of its own, which is found in the execution information location by
- * the id the server gave its container.
+ * server records it under an id of its own, which it tells with the status. An older server
+ * doesn't: then it is found in the execution information location by the id the server gave its
+ * container.
  *
  * <p>The remote engines stop following a run once the server doesn't answer, as in a short cut of
  * the network, while it goes on there. This keeps asking, so that it is still known and can be
@@ -71,6 +72,9 @@ final class McpRemoteRun implements McpRuns.Engine {
     /** What the server calls it, or null as long as the server doesn't have it. */
     String containerId();
 
+    /** The id of its execution, or null when the server doesn't tell. */
+    String executionId(RemoteHopServer server, IVariables variables) throws Exception;
+
     /** Whether it has ended there, or the server doesn't know it anymore. */
     boolean hasEnded(RemoteHopServer server, IVariables variables) throws Exception;
 
@@ -86,9 +90,10 @@ final class McpRemoteRun implements McpRuns.Engine {
   private final ILogChannel log;
 
   /** The executions in the location that are of something else, also as told by a late answer. */
-  private final Set<String> looked = ConcurrentHashMap.newKeySet();
+  private final Set<String> others = ConcurrentHashMap.newKeySet();
 
   private volatile String id;
+  private volatile boolean started;
   private volatile boolean stopRequested;
   private volatile boolean ended;
 
@@ -131,6 +136,23 @@ final class McpRemoteRun implements McpRuns.Engine {
   }
 
   @Override
+  public String whyGivenUp(Duration waited) {
+    if (!started) {
+      return "Hop server '"
+          + server.getName()
+          + "' didn't start it within "
+          + waited.toSeconds()
+          + " seconds. A slow server can need another attempt";
+    }
+    return "execution information location '"
+        + location
+        + "' didn't show it within "
+        + waited.toSeconds()
+        + " seconds. That has to be one that shows what the Hop server records, such as a Remote"
+        + " location on that server. It ran there until now, or has ended";
+  }
+
+  @Override
   public void run() throws HopException {
     try {
       requireServer();
@@ -141,6 +163,7 @@ final class McpRemoteRun implements McpRuns.Engine {
           throw new HopException("It was stopped before it started");
         }
         flow.start();
+        started = true;
       } catch (HopException | RuntimeException e) {
         if (flow.containerId() != null) {
           // It can run there, when only the answer got lost
@@ -177,12 +200,10 @@ final class McpRemoteRun implements McpRuns.Engine {
     }
   }
 
-  /**
-   * Nothing is run that nobody can tell the outcome of. What is there already is something else.
-   */
+  /** Nothing is run that nobody can tell the outcome of. */
   private void requireLocation() throws HopException {
     try {
-      looked.addAll(executions.newestIds(location));
+      executions.requireReadable(location);
     } catch (HopException e) {
       throw new McpRuns.NotStartedException(e.getMessage().trim(), e);
     }
@@ -194,7 +215,7 @@ final class McpRemoteRun implements McpRuns.Engine {
     while (id == null && !stopRequested) {
       long start = System.nanoTime();
       try {
-        String found = executions.findContainer(location, flow.containerId(), looked);
+        String found = recorded();
         if (found != null) {
           executions.sent(found, filename);
           id = found;
@@ -203,7 +224,7 @@ final class McpRemoteRun implements McpRuns.Engine {
       } catch (Exception e) {
         failure = e;
       }
-      // A location with many executions is given as much rest as it takes to list them
+      // A slow location is given as much rest as it takes to look
       long took = Duration.ofNanos(System.nanoTime() - start).toMillis();
       pause(Math.max(LOOK_MILLIS, took));
     }
@@ -212,6 +233,15 @@ final class McpRemoteRun implements McpRuns.Engine {
           "Unable to look for container '" + flow.containerId() + "' in '" + location + "'",
           failure);
     }
+  }
+
+  /** The id of its execution once the location shows it, or null. */
+  private String recorded() throws HopException {
+    String told = executions.serverWait().ask(server, () -> flow.executionId(server, variables));
+    if (told == null) {
+      return executions.findContainer(location, flow.containerId(), others);
+    }
+    return executions.shows(location, told) ? told : null;
   }
 
   /** Ask the server until it has ended there. */
@@ -335,10 +365,19 @@ final class McpRemoteRun implements McpRuns.Engine {
     }
 
     @Override
+    public String executionId(RemoteHopServer server, IVariables variables) throws Exception {
+      return status(server, variables).getExecutionId();
+    }
+
+    @Override
     public boolean hasEnded(RemoteHopServer server, IVariables variables) throws Exception {
-      HopServerPipelineStatus status =
-          server.requestPipelineStatus(variables, name(), containerId(), NO_LOG);
+      HopServerPipelineStatus status = status(server, variables);
       return status.getStatusDescription() == null || status.isFinished() || status.isStopped();
+    }
+
+    private HopServerPipelineStatus status(RemoteHopServer server, IVariables variables)
+        throws Exception {
+      return server.requestPipelineStatus(variables, name(), containerId(), NO_LOG);
     }
 
     @Override
@@ -387,10 +426,19 @@ final class McpRemoteRun implements McpRuns.Engine {
     }
 
     @Override
+    public String executionId(RemoteHopServer server, IVariables variables) throws Exception {
+      return status(server, variables).getExecutionId();
+    }
+
+    @Override
     public boolean hasEnded(RemoteHopServer server, IVariables variables) throws Exception {
-      HopServerWorkflowStatus status =
-          server.requestWorkflowStatus(variables, name(), containerId(), NO_LOG);
+      HopServerWorkflowStatus status = status(server, variables);
       return status.getStatusDescription() == null || status.isFinished() || status.isStopped();
+    }
+
+    private HopServerWorkflowStatus status(RemoteHopServer server, IVariables variables)
+        throws Exception {
+      return server.requestWorkflowStatus(variables, name(), containerId(), NO_LOG);
     }
 
     @Override

@@ -29,16 +29,22 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.apache.hop.core.annotations.Transform;
 import org.apache.hop.core.encryption.Encr;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.logging.LogChannel;
+import org.apache.hop.core.logging.LogLevel;
 import org.apache.hop.core.plugins.TransformPluginType;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.core.variables.Variables;
@@ -58,6 +64,8 @@ import org.apache.hop.metadata.serializer.json.JsonMetadataProvider;
 import org.apache.hop.pipeline.Pipeline;
 import org.apache.hop.pipeline.PipelineMeta;
 import org.apache.hop.pipeline.config.PipelineRunConfiguration;
+import org.apache.hop.pipeline.engine.IPipelineEngine;
+import org.apache.hop.pipeline.engine.PipelineEngineFactory;
 import org.apache.hop.pipeline.engines.local.LocalPipelineRunConfiguration;
 import org.apache.hop.pipeline.engines.remote.RemotePipelineRunConfiguration;
 import org.apache.hop.pipeline.transform.BaseTransform;
@@ -379,6 +387,92 @@ class McpRemoteRunTest {
     assertEquals("Finished", ended(start("says.hpl", "into-files")).path("status").asText());
   }
 
+  /** The server tells what it is recorded as, so no other execution is looked at. */
+  @Test
+  void itIsFoundAmongManyExecutions() throws Exception {
+    Path audit = Files.createDirectories(tempDir.resolve("on-mini"));
+    ended(start("says.hpl", "on-mini"));
+    Path one;
+    try (Stream<Path> files = Files.list(audit)) {
+      one = files.findFirst().orElseThrow();
+    }
+    String json = Files.readString(one, StandardCharsets.UTF_8);
+    String id = one.getFileName().toString().replace(".json", "");
+    FileTime later = FileTime.from(Instant.now().plus(1, ChronoUnit.DAYS));
+    for (int i = 0; i < 150; i++) {
+      String other = UUID.randomUUID().toString();
+      Path file = audit.resolve(other + ".json");
+      Files.writeString(file, json.replace(id, other), StandardCharsets.UTF_8);
+      Files.setLastModifiedTime(file, later);
+    }
+    assertEquals("Finished", ended(start("says.hpl", "on-mini")).path("status").asText());
+    JsonNode workflow = start("endless.hwf", "on-mini");
+    assertEquals(false, stop(workflow));
+    assertEquals("Stopped", ended(workflow).path("status").asText());
+  }
+
+  /** A server older than this doesn't tell what it is recorded as. */
+  private record Untold(McpRemoteRun.Flow flow) implements McpRemoteRun.Flow {
+    @Override
+    public void send() throws HopException {
+      flow.send();
+    }
+
+    @Override
+    public void start() throws HopException {
+      flow.start();
+    }
+
+    @Override
+    public String containerId() {
+      return flow.containerId();
+    }
+
+    @Override
+    public String executionId(RemoteHopServer server, IVariables variables) {
+      return null;
+    }
+
+    @Override
+    public boolean hasEnded(RemoteHopServer server, IVariables variables) throws Exception {
+      return flow.hasEnded(server, variables);
+    }
+
+    @Override
+    public void stop(RemoteHopServer server, IVariables variables) throws Exception {
+      flow.stop(server, variables);
+    }
+  }
+
+  @Test
+  void whatAnOlderServerRunsIsFoundByItsContainer() throws Exception {
+    // More than are read at a time
+    for (int i = 0; i < 12; i++) {
+      ended(start("says.hpl", "on-mini"));
+    }
+    String filename = home.resolve("says.hpl").toString();
+    IPipelineEngine<PipelineMeta> pipeline =
+        PipelineEngineFactory.createPipelineEngine(
+            variables,
+            "on-mini",
+            metadataProvider,
+            new PipelineMeta(filename, metadataProvider, variables));
+    pipeline.setLogLevel(LogLevel.BASIC);
+    McpRemoteRun run =
+        new McpRemoteRun(
+            new Untold(new McpRemoteRun.PipelineFlow(pipeline)),
+            new RemoteHopServer(metadataProvider.getSerializer(HopServerMeta.class).load("mini")),
+            variables,
+            executions,
+            "audit-of-mini",
+            filename,
+            LogChannel.GENERAL);
+    run.run();
+    Map<String, Object> found = Map.of("id", run.id(), "location", "audit-of-mini");
+    assertEquals("Finished", executions.getExecution(found).get("status"));
+    assertEquals(13, Says.SAID.size());
+  }
+
   @Test
   void anotherExecutionOfTheServerDoesntTellItsFile() throws Exception {
     JsonNode started = start("says.hpl", "on-mini");
@@ -442,6 +536,13 @@ class McpRemoteRunTest {
     JsonNode pipeline = start("endless.hpl", "on-mini");
     JsonNode workflow = start("endless.hwf", "on-mini");
     webServer.stop();
+    // Every answer says that what runs there isn't lost, not only the first
+    for (int i = 0; i < 3; i++) {
+      assertEquals(
+          "Unable to read execution information location 'audit-of-mini': Hop server 'mini' can't"
+              + " be reached. What runs there can go on meanwhile. Try again later",
+          refused(() -> ended(pipeline)));
+    }
     // Longer than the remote engines of Hop follow it
     TimeUnit.SECONDS.sleep(3);
     listen();
@@ -476,6 +577,21 @@ class McpRemoteRunTest {
             refused(read));
       }
     }
+  }
+
+  @Test
+  void aServerThatTakesTooLongDoesntStartIt() throws Exception {
+    tools.close();
+    tools = tools(Duration.ofMillis(100), Duration.ofSeconds(10));
+    try (ServerSocket slow = new ServerSocket(0)) {
+      server("slow", slow.getLocalPort(), "cluster");
+      remote("on-slow", "audit-of-mini", "slow", "recorded");
+      assertEquals(
+          "The pipeline is stopped, as Hop server 'slow' didn't start it within 0 seconds. A slow"
+              + " server can need another attempt",
+          refused(() -> start("says.hpl", "on-slow")));
+    }
+    assertEquals(List.of(), Says.SAID);
   }
 
   @Test

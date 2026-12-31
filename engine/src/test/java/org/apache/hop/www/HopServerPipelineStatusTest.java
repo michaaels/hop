@@ -106,6 +106,7 @@ class HopServerPipelineStatusTest {
         Arrays.asList(
             "PipelineName",
             "Id",
+            "ExecutionId",
             "StatusDescription",
             "ErrorDescription",
             "LogDate",
