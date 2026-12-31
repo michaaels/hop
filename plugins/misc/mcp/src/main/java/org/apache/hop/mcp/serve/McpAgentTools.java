@@ -58,6 +58,9 @@ public final class McpAgentTools {
           McpReadTools.SEARCH_NODES,
           McpComponentTools.GET_COMPONENT_SCHEMA,
           McpValidateTools.VALIDATE_FILE,
+          McpExecutionTools.LIST_EXECUTIONS,
+          McpExecutionTools.GET_EXECUTION,
+          McpExecutionTools.GET_EXECUTION_LOG,
           McpProposeTools.PROPOSE_PIPELINE_CHANGE,
           McpProposeTools.PROPOSE_WORKFLOW_CHANGE,
           McpProposeTools.GET_PROPOSAL,
@@ -65,8 +68,8 @@ public final class McpAgentTools {
           McpFileTools.GET_TRANSFORM,
           McpFileTools.GET_ACTION,
           McpApplyTools.APPLY_PROPOSAL,
-          McpApplyTools.REJECT_PROPOSAL,
-          McpApplyTools.UNDO_PROPOSAL);
+          McpApplyTools.UNDO_PROPOSAL,
+          McpApplyTools.REJECT_PROPOSAL);
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
