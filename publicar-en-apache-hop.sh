@@ -41,10 +41,12 @@ Thanks, good catch! Fixed in 205d911a as you suggest: the files give their own p
 `HopVfsMoveFileTest` has a folder with a `%` now, which `getFilename()` got wrong as well, and one with a `[`, which is no path for VFS. I can't run it on Windows either.
 FIN_DEL_TEXTO
 cat > "$carpeta/respuesta10350.md" <<'FIN_DEL_TEXTO'
-Thanks! Both are in c6be9fad:
+Thanks! Both are fixed, in c6be9fad and 4759b85a:
 
-- The location is opened first, and nothing is started when that fails. One that opens but can't save, as on a full disk, left a workflow running without a record too: `start_execution` stops that and says so. Both have a test.
+- The location is read first, and nothing is started when that fails, also with one on a server that is gone. One that can be read but doesn't show the run, as on a full disk, left a workflow running without a word too: `start_execution` says so in a `note` now, and `stop_execution` can stop it. All with tests.
 - THREAT_MODEL.md and SECURITY.md tell of the run scope.
+
+I also tried it with a Caching File, a remote and a PostgreSQL location, and with a stand-in for Elasticsearch that shows a run a second late.
 
 b9d3e85c fixes two more things that I found while looking for the same kind of problem. `get_execution` sometimes said that there was no execution while Hop was saving it: 42 of 1,072 times, with a Caching File location. And a run configuration of an engine that isn't installed was said not to exist.
 
@@ -68,7 +70,7 @@ Thanks, good that you tried that! It's fixed in 0b09c12b and 6d95c6da, for both 
 - `get_execution_log` goes through the same code, so it masks them as well.
 - `McpNamedSecretsTest` has your examples, and the manual says what is still served: a secret without its name, as after `IDENTIFIED BY`.
 
-05a5baa1 fixes more that I found while looking for the same kind of problem: a link was followed out of the project, a file in UTF-16 was served without being redacted, and so was a secret on more than one line.
+05a5baa1 fixes more that I found while looking for the same kind of problem: a link was followed out of the project, a file in UTF-16 was served without being redacted, and so was a secret on more than one line. And 2bec740d refuses an edit with the asterisks of a masked secret, so that an agent can't write them over the secret.
 
 The default value of a parameter such as `DB_PASSWORD` is still served, as `get_transform` does. I have a change for that, on top of #10276.
 
@@ -559,17 +561,19 @@ An agent can find out what is wrong before it runs anything: a table that isn't 
 
 **Worth a look in review**
 
+- With the Lint plugin, the second pipeline that was verified without Hop GUI waited forever for a display. `PipelineVerifyLintExtension` only asks for one in Hop GUI now. That is a commit of its own, with a test that hangs without it.
 - A check can run code that the file holds, such as a script. That is why both are run tools, and why they don't take a proposal: it has to be applied first.
 - Their messages quote settings, such as SQL and host names. Passwords are masked, also one that is saved with the connection.
 - Other connection types, such as REST or mail, have a test in Hop GUI, each with code of its own in the editor. `test_connection` could offer them too if metadata types had one method for it. I left that out.
 
 **Tested**
 
-- `McpCheckToolsTest`: findings, parameters, checks that hang or break, the limit, and secrets in messages.
+- `McpCheckToolsTest`: findings, parameters, checks that hang or break, the limit, and secrets in messages, also one in the default value of a parameter.
+- In a Hop with nearly every plugin: a plugin that is missing, a pipeline of 400 transforms, names with spaces and accents, and a database type that isn't installed.
 - The mcp integration tests, over STDIO and HTTP.
 - PostgreSQL 16: a good connection, a wrong password, port, host and database, and a server that never answers. While that one was waited for, other calls were answered.
 - A Hop server that runs, one that is down, and a wrong password.
-- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+- All unit tests of `hop-misc-mcp` and `hop-misc-lint`, Spotless and Checkstyle. Not the full build.
 
 It builds on the pull request for the local engines, and touches the same pages and lists as the one for Hop servers. I will merge `main` into the one that comes last.
 
@@ -901,6 +905,7 @@ Fixes #ISSUE, part of #9052.
 
 **Worth a look in review**
 
+- Hop only kept the samples of the last copy of a transform, as the copies share its name in `LocalPipelineEngine`. That is a commit of its own, with a test.
 - The run scope is my choice for it: these are data, which the read and propose tools don't serve on purpose.
 - An agent can create such a profile with `propose_metadata_object`. Its description now says that a boolean that is left out is `false`: a data profile without its options does nothing.
 - Only pipelines have rows. What Hop keeps of an action also has the values of variables, so that is left out.
@@ -910,7 +915,8 @@ Fixes #ISSUE, part of #9052.
 - New tests in `McpExecutionToolsTest`, with a File and a Caching File location, with samples that are kept per transform, and with a data profile. The tests that cover every tool, such as `McpSecurityTest`, cover it too.
 - The scripts of the three mcp integration tests, over STDIO and HTTP, against a small client assembled from this branch. They read the rows of a pipeline that they ran.
 - In a Hop with my other MCP branches too: a load on this machine and on a Hop server, recorded in files and in PostgreSQL, with a data profile, and a CSV file with a text in a number field.
-- All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+- With PostgreSQL: values that are no number or infinite, 5,000 characters long, binary or JSON, secrets in each of those, and a transform with two copies.
+- All unit tests of `hop-misc-mcp`, Spotless and Checkstyle. Not the full build.
 
 ------------------------
 

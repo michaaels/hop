@@ -31,3 +31,17 @@ Y al terminar:
 - Buscar cada texto que habla de lo que cambia: los manuales, `THREAT_MODEL.md`, `SECURITY.md` y la descripción de la herramienta.
 - Formato, Checkstyle, todas las pruebas del módulo y las tres de integración en un Hop con todos los plugins.
 - Que la prueba nueva falle sin el arreglo.
+
+## Lo que encontró esta lista el 31 de diciembre
+
+Antes de que lo viera el revisor:
+
+| Dónde | Qué pasaba |
+|---|---|
+| [#10350](https://github.com/apache/hop/pull/10350) | Con la auditoría en un servidor caído, el flujo se lanzaba y nadie sabía cómo acababa |
+| [#10350](https://github.com/apache/hop/pull/10350) | Con Elasticsearch, que tarda un segundo en mostrar lo guardado, se habría parado un flujo sano |
+| [#10354](https://github.com/apache/hop/pull/10354) | Un agente podía escribir los asteriscos encima de la clave |
+| Entrega 4 | Con el plugin Lint, la segunda verificación se quedaba colgada |
+| Entrega 4 | La clave por defecto de un parámetro salía en los avisos |
+| Entrega 14 | De un paso con varias copias, Hop solo guardaba las filas de la última |
+| Entrega 13 | El texto decía al revés qué variable gana |
