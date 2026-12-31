@@ -19,7 +19,7 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | Paso | Quién | Estado |
 | --- | --- | --- |
 | 1. Escribir los guiones y ensayarlos | nube | hecho |
-| 2. Fedora: compilar Hop 2.21 | local | pendiente |
+| 2. Fedora: compilar Hop 2.21 | local | hecho |
 | 3. HP Mini: instalarlo, poner la contraseña y arrancar el servidor | local, y la persona para la contraseña | pendiente |
 | 4. Fedora: preparar el proyecto | local, y la persona para la contraseña | pendiente |
 | 5. Prueba automática, tres vueltas | local | pendiente |
@@ -145,3 +145,4 @@ Notas de los pasos 7 y 8:
 ## Registro
 
 - 2026-12-30 · nube · Paso 1 hecho. Compilado entero el Hop 2.21 con todas las ramas juntas. Ensayados los pasos 3 a 7 con dos instalaciones en una misma máquina, una contraseña con `ñ` y el servidor en un solo núcleo muy ocupado. Al apagar el servidor, `hop run` terminó con un error a los 9 segundos. Del paso 8 se ha ensayado que las marcas salen en el Hop de escritorio, no la conversación.
+- 2026-12-30 · equipo local · Paso 2 hecho. Compilado a la primera en 4 min 24 s con un JDK 21, descargando las dependencias. `monetdb`, `kafka` y `splunk` también compilaron, sin tocar `assemblies/plugins/pom.xml`. En `plugins/misc` están `lint` y `mcp`. El archivo del cliente ocupa 423 MB. Entre código, dependencias y Hop descomprimido hicieron falta unos 3 GB, no 8.
