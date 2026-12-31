@@ -11,7 +11,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 FIN = "FIN_DEL_TEXTO"
 
 # Los pull requests con una respuesta pendiente en textos/<número>.comment.md
-RESPUESTAS = ["10318", "10322", "10325", "10327", "10334", "10337"]
+RESPUESTAS = []
 
 # Los pull requests con un comentario al que hay que quitarle la nota de quién lo escribió
 CON_NOTA = []

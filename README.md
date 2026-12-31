@@ -6,10 +6,9 @@ Texts for issues and pull requests for Apache Hop. This branch isn't meant to be
   - fixes: `stop-starting-workflow` (1a), `workflow-status-without-result` (1b), `server-login-utf8` (1c), `mcp-answer-on-missing-class` (1d), `replace-keeps-error-handling` (1e), `save-enum-with-body` (1f), `remote-run-always-ends` (1g), `stop-preparing-pipeline` (1h), `stopped-does-not-empty-table` (1i) and `gui-save-asks-first` (1j);
   - building: `mcp-get-documentation` (6), `mcp-all-options` (7) and `mcp-manage-scope` (9);
   - `mcp-table-uses` (10), `mcp-undo-proposal` (11), `mcp-compare-files` (12) and `mcp-arrange` (16);
+  - fixes for the execution information locations: `list-newest-executions` (1k), `remote-list-one-request` (1l) and `execution-never-gone` (1m);
+  - `mcp-start-execution` (2), `mcp-configure-pipeline` (8) and `mcp-find-in-files` (18). They hold what `mcp-run-scope`, `mcp-pipeline-settings` and `mcp-search-files` have, as one change on `main`;
   - the proposal for Live Sync (5): how a person in Hop GUI and an agent can work on the same project.
-- The ones that are ready:
-  - `list-newest-executions` (1k), `remote-list-one-request` (1l) and `execution-never-gone` (1m), fixes for the execution information locations;
-  - `mcp-start-execution` (2), `mcp-configure-pipeline` (8) and `mcp-find-in-files` (18). They hold what `mcp-run-scope`, `mcp-pipeline-settings` and `mcp-search-files` have, as one change on `main`.
 - The ones that wait for something else to be merged:
   - running: `mcp-run-remote` (3), `mcp-run-checks` (4), `mcp-execution-rows` (14) and `mcp-database-tables` (17);
   - building: `mcp-compare-environments` (13);

@@ -35,38 +35,6 @@ al_salir() {
   fi
 }
 trap al_salir EXIT
-cat > "$carpeta/respuesta10318.md" <<'FIN_DEL_TEXTO'
-It's joined with `main` now, in d8de1552, and the integration tests pass.
-
-I joined #10322, #10327 and #10329 as well, and placed what each of them adds so that they, #10325, #10334 and #10337 merge in any order without conflicts. Together on `main` they pass the unit and integration tests too. #10276 is the one that is left: I'll update it when these are in.
-FIN_DEL_TEXTO
-cat > "$carpeta/respuesta10322.md" <<'FIN_DEL_TEXTO'
-Thanks! Fixed in 144fae45, with your line and a test. The branch is joined with `main` now, and doesn't conflict with #10318 any more. Could you take another look?
-FIN_DEL_TEXTO
-cat > "$carpeta/respuesta10325.md" <<'FIN_DEL_TEXTO'
-Thanks! Both are in 1345ca67, with tests:
-
-- The quantifiers of texts and quoted names are possessive. A statement with a text of 200,000 characters gives its table now.
-- The words that only say how to write, such as `IGNORE`, `OR REPLACE`, `OVERWRITE` and `ALL`, are skipped, so all your examples tell the table they write. So do `INSERT facts` and `MERGE facts`, and `UPDATE f ... FROM facts f`.
-- A statement that writes without telling where, such as `INSERT INTO (SELECT ...)`, counts as one that uses an unknown table.
-
-The 3,723 statements I compared before give the same tables as they did. Could you take another look?
-FIN_DEL_TEXTO
-cat > "$carpeta/respuesta10327.md" <<'FIN_DEL_TEXTO'
-It's joined with `main` now, in 8229877c. One thing is new: the tool and the manual say that a proposal can only be undone as long as the server runs, which for a client over STDIO is the same conversation.
-FIN_DEL_TEXTO
-cat > "$carpeta/respuesta10334.md" <<'FIN_DEL_TEXTO'
-Thanks, good finds! All three are in d6ed00d9, with UI tests that fail without them:
-
-- The rename is called off when the save of a tab is.
-- A file is remembered once it's loaded, in all the tabs that can be reloaded.
-- A SQL tab is kept with the hash of its file, so it also notices what changed while Hop GUI was closed. One that was kept without it remembers the file when it comes back, as you suggest.
-
-Could you take another look?
-FIN_DEL_TEXTO
-cat > "$carpeta/respuesta10337.md" <<'FIN_DEL_TEXTO'
-Thanks! Both texts say so now, in e4e80eba. Could you take another look?
-FIN_DEL_TEXTO
 cat > "$carpeta/issue1j.md" <<'FIN_DEL_TEXTO'
 ### Apache Hop version?
 
@@ -1284,7 +1252,7 @@ cambio() {
 
 # Una respuesta falta si el pull request sigue abierto y no la tiene, aunque la pegaras a mano
 : > "$carpeta/respuestas"
-for n in 10318 10322 10325 10327 10334 10337; do
+for n in ; do
   abierto=$(pide "repos/$REPO/pulls/$n" 'select(.state == "open") | .number')
   [ -n "$abierto" ] || continue
   EMPIEZA=$(head -c 60 "$carpeta/respuesta$n.md")

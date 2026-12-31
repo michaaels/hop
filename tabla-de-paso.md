@@ -10,9 +10,9 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | `hop_config`, `hop_capabilities` | Las instrucciones que el servidor da al conectar | En Hop |
 | `hop_list_definitions`, `hop_catalog` | `list_nodes` | En Hop |
 | `hop_inspect`, `hop_dependencies`, `hop_component_lineage` | `get_node` | En Hop |
-| `hop_context` | `get_node`, y `get_file` para el flujo entero | En Hop, y la 18 |
+| `hop_context` | `get_node`, y `get_file` para el flujo entero | En Hop, y [#10354](https://github.com/apache/hop/pull/10354) |
 | `hop_component` | `get_transform`, `get_action` | En Hop |
-| `hop_search`, `hop_read_text` | `search_files`, `get_file` | 18 |
+| `hop_search`, `hop_read_text` | `search_files`, `get_file` | [#10354](https://github.com/apache/hop/pull/10354) |
 | `hop_find_table`, `hop_impact_analysis` | `search_nodes` y `get_node`, con las tablas en el índice | [#10325](https://github.com/apache/hop/pull/10325) |
 | `hop_definition_diff` | `compare_files` | [#10329](https://github.com/apache/hop/pull/10329) |
 | `hop_environment_diff` | `compare_environments` | 13 |
@@ -28,12 +28,12 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | `hop_schema_compare` | `list_tables`, `get_table` | 17 |
 | **Crear y cambiar flujos** | | |
 | `hop_component_schema` | `get_component_schema`, y `get_documentation` para leer el manual | En Hop, y [#10318](https://github.com/apache/hop/pull/10318) |
-| `hop_prepare_correction_plan`, `hop_mutate_definition` | `propose_pipeline_change`, `propose_workflow_change` | En Hop; parámetros y errores en la 8, ordenar el dibujo en [#10337](https://github.com/apache/hop/pull/10337) |
+| `hop_prepare_correction_plan`, `hop_mutate_definition` | `propose_pipeline_change`, `propose_workflow_change` | En Hop; parámetros y errores en [#10352](https://github.com/apache/hop/pull/10352), ordenar el dibujo en [#10337](https://github.com/apache/hop/pull/10337) |
 | `hop_correction_plan_status` | `get_proposal`, `list_proposals` | En Hop |
 | `hop_apply_correction_plan` | `apply_proposal`, `reject_proposal` | En Hop |
 | `hop_rollback_mutation` | `undo_proposal` | [#10327](https://github.com/apache/hop/pull/10327) |
 | **Ejecutar** | | |
-| `hop_execute`, `hop_start_execution`, `hop_stop_execution` | `start_execution`, `stop_execution` | 2 y 3 |
+| `hop_execute`, `hop_start_execution`, `hop_stop_execution` | `start_execution`, `stop_execution` | [#10350](https://github.com/apache/hop/pull/10350), y la 3 para un Hop Server |
 | `hop_test_definition`, `hop_deep_check` | `verify_file` | 4 |
 | `hop_execution_history` | `list_executions` | En Hop |
 | `hop_execution_status`, `hop_execution_detail`, `hop_execution_children`, `hop_execution_metrics` | `get_execution` | En Hop |
