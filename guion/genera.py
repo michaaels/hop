@@ -11,7 +11,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 FIN = "FIN_DEL_TEXTO"
 
 # Los pull requests con una respuesta pendiente en textos/<número>.comment.md
-RESPUESTAS = []
+RESPUESTAS = ["10318", "10322", "10325", "10327", "10334", "10337"]
 
 # Los pull requests con un comentario al que hay que quitarle la nota de quién lo escribió
 CON_NOTA = []
@@ -46,16 +46,16 @@ ENTREGAS = [
      "[Feature Request]: Hop GUI: a person and an agent in the same project",
      "",
      "Propuesta de Live Sync, sin código"),
-    ("2", "mcp-run-scope", "10274", "",
+    ("2", "mcp-start-execution", "", "",
      "hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277",
      "Ejecutar y parar flujos en local"),
-    ("3", "mcp-run-remote", "mcp-run-scope", "",
+    ("3", "mcp-run-remote", "mcp-start-execution", "",
      "hop mcp serve: the run scope on a Hop server, part of #10277",
      "Ejecutar y parar flujos en un Hop Server"),
-    ("4", "mcp-run-checks", "mcp-run-scope", "",
+    ("4", "mcp-run-checks", "mcp-start-execution", "",
      "hop mcp serve: verify_file and test_connection in the run scope, part of #10277",
      "Probar conexiones y verificar archivos"),
-    ("8", "mcp-pipeline-settings", "mcp-all-options",
+    ("8", "mcp-configure-pipeline", "",
      "[Feature Request]: hop mcp serve: propose parameters, error handling, copies and partitioning",
      "hop mcp serve: propose parameters, error handling, copies and partitioning, fixes #ISSUE",
      "Parámetros, manejo de errores, copias y particiones"),
@@ -75,7 +75,7 @@ ENTREGAS = [
      "[Feature Request]: hop mcp serve: compare the variables of two environments",
      "hop mcp serve: compare_environments tells how two environments differ, fixes #ISSUE",
      "Comparar dos entornos"),
-    ("14", "mcp-execution-rows", "mcp-run-scope",
+    ("14", "mcp-execution-rows", "mcp-start-execution",
      "[Feature Request]: hop mcp serve: sample rows of an execution",
      "hop mcp serve: get_execution_rows gives sample rows of an execution, fixes #ISSUE",
      "Ver filas de muestra de una ejecución"),
@@ -91,7 +91,7 @@ ENTREGAS = [
      "[Feature Request]: hop mcp serve: look up the tables and columns of a database",
      "hop mcp serve: list_tables and get_table look up what a database has, fixes #ISSUE",
      "Ver las tablas y columnas de una base de datos"),
-    ("18", "mcp-search-files", "10274",
+    ("18", "mcp-find-in-files", "",
      "[Feature Request]: hop mcp serve: find where a project uses a text",
      "hop mcp serve: search_files and get_file serve the text of a project, fixes #ISSUE",
      "Buscar un texto en los flujos y scripts"),

@@ -27,7 +27,7 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | `hop_test_connection` | `test_connection` | 4 |
 | `hop_schema_compare` | `list_tables`, `get_table` | 17 |
 | **Crear y cambiar flujos** | | |
-| `hop_component_schema` | `get_component_schema`, y `get_documentation` para leer el manual | En Hop, [#10320](https://github.com/apache/hop/pull/10320) y [#10318](https://github.com/apache/hop/pull/10318) |
+| `hop_component_schema` | `get_component_schema`, y `get_documentation` para leer el manual | En Hop, y [#10318](https://github.com/apache/hop/pull/10318) |
 | `hop_prepare_correction_plan`, `hop_mutate_definition` | `propose_pipeline_change`, `propose_workflow_change` | En Hop; parámetros y errores en la 8, ordenar el dibujo en [#10337](https://github.com/apache/hop/pull/10337) |
 | `hop_correction_plan_status` | `get_proposal`, `list_proposals` | En Hop |
 | `hop_apply_correction_plan` | `apply_proposal`, `reject_proposal` | En Hop |
@@ -35,10 +35,10 @@ Hop 2.21 ya trae su propio servidor MCP, `hop mcp serve`. Por eso tu conector no
 | **Ejecutar** | | |
 | `hop_execute`, `hop_start_execution`, `hop_stop_execution` | `start_execution`, `stop_execution` | 2 y 3 |
 | `hop_test_definition`, `hop_deep_check` | `verify_file` | 4 |
-| `hop_execution_history` | `list_executions` | [#10274](https://github.com/apache/hop/pull/10274) |
-| `hop_execution_status`, `hop_execution_detail`, `hop_execution_children`, `hop_execution_metrics` | `get_execution` | [#10274](https://github.com/apache/hop/pull/10274) |
-| `hop_execution_log`, `hop_logs` | `get_execution_log` | [#10274](https://github.com/apache/hop/pull/10274) |
-| `hop_diagnose_execution` | `get_execution` dice qué paso falló y de qué tipo es el fallo; el detalle, en `get_execution_log` | [#10274](https://github.com/apache/hop/pull/10274) |
+| `hop_execution_history` | `list_executions` | En Hop |
+| `hop_execution_status`, `hop_execution_detail`, `hop_execution_children`, `hop_execution_metrics` | `get_execution` | En Hop |
+| `hop_execution_log`, `hop_logs` | `get_execution_log` | En Hop |
+| `hop_diagnose_execution` | `get_execution` dice qué paso falló y de qué tipo es el fallo; el detalle, en `get_execution_log` | En Hop |
 | `hop_data_profile` | `get_execution_rows` | 14 |
 | **Trabajar a la vez que una persona** | | |
 | Live Sync en Hop y en Hop Web: ver lo que cambia el agente | El lienzo marca lo nuevo y lo cambiado | 19 |

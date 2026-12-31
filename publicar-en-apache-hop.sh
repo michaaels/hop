@@ -35,6 +35,38 @@ al_salir() {
   fi
 }
 trap al_salir EXIT
+cat > "$carpeta/respuesta10318.md" <<'FIN_DEL_TEXTO'
+It's joined with `main` now, in d8de1552, and the integration tests pass.
+
+I joined #10322, #10327 and #10329 as well, and placed what each of them adds so that they, #10325, #10334 and #10337 merge in any order without conflicts. Together on `main` they pass the unit and integration tests too. #10276 is the one that is left: I'll update it when these are in.
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10322.md" <<'FIN_DEL_TEXTO'
+Thanks! Fixed in 144fae45, with your line and a test. The branch is joined with `main` now, and doesn't conflict with #10318 any more. Could you take another look?
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10325.md" <<'FIN_DEL_TEXTO'
+Thanks! Both are in 1345ca67, with tests:
+
+- The quantifiers of texts and quoted names are possessive. A statement with a text of 200,000 characters gives its table now.
+- The words that only say how to write, such as `IGNORE`, `OR REPLACE`, `OVERWRITE` and `ALL`, are skipped, so all your examples tell the table they write. So do `INSERT facts` and `MERGE facts`, and `UPDATE f ... FROM facts f`.
+- A statement that writes without telling where, such as `INSERT INTO (SELECT ...)`, counts as one that uses an unknown table.
+
+The 3,723 statements I compared before give the same tables as they did. Could you take another look?
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10327.md" <<'FIN_DEL_TEXTO'
+It's joined with `main` now, in 8229877c. One thing is new: the tool and the manual say that a proposal can only be undone as long as the server runs, which for a client over STDIO is the same conversation.
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10334.md" <<'FIN_DEL_TEXTO'
+Thanks, good finds! All three are in d6ed00d9, with UI tests that fail without them:
+
+- The rename is called off when the save of a tab is.
+- A file is remembered once it's loaded, in all the tabs that can be reloaded.
+- A SQL tab is kept with the hash of its file, so it also notices what changed while Hop GUI was closed. One that was kept without it remembers the file when it comes back, as you suggest.
+
+Could you take another look?
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10337.md" <<'FIN_DEL_TEXTO'
+Thanks! Both texts say so now, in e4e80eba. Could you take another look?
+FIN_DEL_TEXTO
 cat > "$carpeta/issue1j.md" <<'FIN_DEL_TEXTO'
 ### Apache Hop version?
 
@@ -423,18 +455,18 @@ An agent can now see whether a fix works: it starts the pipeline or workflow, re
 - A flow can do anything Hop can, with all the variables of the project. With *Propose tools* and *Apply tools* on as well, an agent can write what it runs. The page says so under *Threat model*.
 - An excluded file can't be started, but a workflow that is started can start it.
 - `McpToolSet` has a `close()` now. A program that embeds the run scope has to call it to stop what still runs.
-- A pipeline or workflow forgets a stop that comes while it starts. `McpRunTools` keeps such a stop and gives it again.
 - `list_executions` and `get_execution` read a location again when a file in it is empty or gone for a moment, as Hop is writing it. With a File location, 3 of 568 reads failed that way while pipelines ran.
 
 **Tested**
 
 - New tests in `McpRunToolsTest` run pipelines and workflows with the engines of Hop: parameters, failures, a stop while the pipeline gets ready, the limits, two callers, and the end of the server. The tests that cover every tool, such as `McpSecurityTest`, cover these too.
-- The scripts of the three mcp integration tests, over STDIO and HTTP, against a small client assembled from this branch.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against the default client built from `main` with this branch.
 - A pipeline with a wrong column name on SQLite: run, read the failure, propose and apply the fix, and run again, all through `hop mcp serve`.
-- 40 pipelines, 4 at a time, with 2,000 reads of the location meanwhile: no errors.
+- 80 pipelines, 4 at a time, with 1,900 reads of their location meanwhile: no errors.
+- 60 executions that are stopped right after their start: all of them stop.
 - All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
 
-It builds on #10274, which gives the tools to read the executions with.
+#10322 adds a scope too, in the same places: I'll update this one when that is in.
 
 ------------------------
 
@@ -581,10 +613,10 @@ The edits reach what isn't a setting of a plugin:
 
 - New tests in `PipelineEditorSettingsTest` and `WorkflowEditorSettingsTest`, that save and load the result, and for the tools.
 - Pipelines built with only these edits, run with the local engine. 10 rows of which 2 fail: 8 and 2. Two copies: 4 and 4. `distribute` off: 10 to both hops. Three partitions with *Mirror*: 10 in each.
-- The scripts of the three mcp integration tests, over STDIO and HTTP, against a small client assembled from this branch.
+- The scripts of the three mcp integration tests, over STDIO and HTTP, against the default client built from `main` with this branch.
 - All unit tests of `hop-engine` and `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
 
-It builds on the pull request for `get_component_schema`, as both change what that tool lists.
+#10337 adds an edit too, on the same lines: I'll update this one when that is in.
 
 ------------------------
 
@@ -1097,7 +1129,7 @@ They serve pipelines, workflows and files that end in `.sql`, `.sh`, `.bat`, `.p
 
 - Every file is redacted first and searched after that, so finding nothing is all a search for a password tells.
 - In a pipeline or workflow a secret shows as `[redacted]`, as with `get_transform`: an edit that would write that back is refused. In a script it shows as asterisks, as in a log.
-- The files are read again for each search. Hop's own 3600 pipelines and workflows take 5 seconds here.
+- The files are read again for each search. The 4,000 pipelines and workflows in the repository of Hop take 5 seconds here.
 - The redaction of logs moved from `McpExecutionTools` to `McpRedactor`, as both use it now.
 
 **Tested**
@@ -1105,6 +1137,8 @@ They serve pipelines, workflows and files that end in `.sql`, `.sh`, `.bat`, `.p
 - New tests in `McpTextToolsTest`. The tests that cover every tool, such as `McpSecurityTest`, cover these too.
 - The scripts of the three mcp integration tests, over STDIO and HTTP, against the default client built from `main` with this branch. They search the project now.
 - All unit tests of `hop-misc-mcp`, Spotless, Checkstyle and RAT. Not the full build.
+
+The open pull requests for `hop mcp serve` add to the same lists: I'll update this one when those are in.
 
 ------------------------
 
@@ -1127,19 +1161,19 @@ cat > "$carpeta/entregas" <<'FIN_DE_LA_LISTA'
 1m|execution-never-gone||[Bug]: An execution is gone for a moment each time a Caching File location saves it|An execution is there while a Caching File location saves it, fixes #ISSUE|Que una ejecución no desaparezca mientras se guarda
 19|gui-mark-changes|gui-save-asks-first|[Feature Request]: Hop GUI: mark what something else changed in the file of a tab|Hop GUI marks what something else changed in the file of a tab, fixes #ISSUE|Live Sync: ver en el lienzo lo que cambia el agente
 5|||[Feature Request]: Hop GUI: a person and an agent in the same project||Propuesta de Live Sync, sin código
-2|mcp-run-scope|10274||hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277|Ejecutar y parar flujos en local
-3|mcp-run-remote|mcp-run-scope||hop mcp serve: the run scope on a Hop server, part of #10277|Ejecutar y parar flujos en un Hop Server
-4|mcp-run-checks|mcp-run-scope||hop mcp serve: verify_file and test_connection in the run scope, part of #10277|Probar conexiones y verificar archivos
-8|mcp-pipeline-settings|mcp-all-options|[Feature Request]: hop mcp serve: propose parameters, error handling, copies and partitioning|hop mcp serve: propose parameters, error handling, copies and partitioning, fixes #ISSUE|Parámetros, manejo de errores, copias y particiones
+2|mcp-start-execution|||hop mcp serve: a run scope, to start and stop pipelines and workflows, part of #10277|Ejecutar y parar flujos en local
+3|mcp-run-remote|mcp-start-execution||hop mcp serve: the run scope on a Hop server, part of #10277|Ejecutar y parar flujos en un Hop Server
+4|mcp-run-checks|mcp-start-execution||hop mcp serve: verify_file and test_connection in the run scope, part of #10277|Probar conexiones y verificar archivos
+8|mcp-configure-pipeline||[Feature Request]: hop mcp serve: propose parameters, error handling, copies and partitioning|hop mcp serve: propose parameters, error handling, copies and partitioning, fixes #ISSUE|Parámetros, manejo de errores, copias y particiones
 10|mcp-table-uses||[Feature Request]: hop mcp harvest: the database tables that transforms and actions use|hop mcp harvest: the database tables that transforms and actions use, fixes #ISSUE|Buscar qué flujos usan una tabla
 11|mcp-undo-proposal||[Feature Request]: hop mcp serve: undo an applied proposal|hop mcp serve: undo_proposal puts the file of an applied proposal back, fixes #ISSUE|Deshacer un cambio aplicado
 12|mcp-compare-files||[Feature Request]: hop mcp serve: compare two pipelines or workflows|hop mcp serve: compare_files tells how two pipelines or workflows differ, fixes #ISSUE|Comparar dos flujos
 13|mcp-compare-environments|mcp-manage-scope|[Feature Request]: hop mcp serve: compare the variables of two environments|hop mcp serve: compare_environments tells how two environments differ, fixes #ISSUE|Comparar dos entornos
-14|mcp-execution-rows|mcp-run-scope|[Feature Request]: hop mcp serve: sample rows of an execution|hop mcp serve: get_execution_rows gives sample rows of an execution, fixes #ISSUE|Ver filas de muestra de una ejecución
+14|mcp-execution-rows|mcp-start-execution|[Feature Request]: hop mcp serve: sample rows of an execution|hop mcp serve: get_execution_rows gives sample rows of an execution, fixes #ISSUE|Ver filas de muestra de una ejecución
 15|mcp-xml-named-secrets|10276|[Bug]: hop mcp serve shows a secret of a pipeline when its name is next to it|hop mcp serve: hide a secret that has its name next to it in a pipeline or workflow, fixes #ISSUE|Tapar la clave de un parámetro o una variable
 16|mcp-arrange||[Feature Request]: hop mcp serve: arrange a pipeline or workflow|hop mcp serve: arrange_transforms and arrange_actions lay out a proposal, fixes #ISSUE|Ordenar el dibujo de un flujo
 17|mcp-database-tables|mcp-run-checks|[Feature Request]: hop mcp serve: look up the tables and columns of a database|hop mcp serve: list_tables and get_table look up what a database has, fixes #ISSUE|Ver las tablas y columnas de una base de datos
-18|mcp-search-files|10274|[Feature Request]: hop mcp serve: find where a project uses a text|hop mcp serve: search_files and get_file serve the text of a project, fixes #ISSUE|Buscar un texto en los flujos y scripts
+18|mcp-find-in-files||[Feature Request]: hop mcp serve: find where a project uses a text|hop mcp serve: search_files and get_file serve the text of a project, fixes #ISSUE|Buscar un texto en los flujos y scripts
 FIN_DE_LA_LISTA
 
 pide() {
@@ -1187,7 +1221,7 @@ cambio() {
 
 # Una respuesta falta si el pull request sigue abierto y no la tiene, aunque la pegaras a mano
 : > "$carpeta/respuestas"
-for n in ; do
+for n in 10318 10322 10325 10327 10334 10337; do
   abierto=$(pide "repos/$REPO/pulls/$n" 'select(.state == "open") | .number')
   [ -n "$abierto" ] || continue
   EMPIEZA=$(head -c 60 "$carpeta/respuesta$n.md")

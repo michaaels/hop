@@ -1,48 +1,48 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache Hop: cuatro fusionados, once aprobados y cuatro por revisar. Tres arreglos nuevos se pueden publicar ya (1k, 1l y 1m), y diez entregas más esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. Hay diecinueve pull requests en Apache Hop: once fusionados, cuatro aprobados y cuatro corregidos, a la espera de otra mirada. Seis entregas más se pueden publicar ya (1k, 1l, 1m, 2, 8 y 18), y siete esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
 | Entrega | Rama | Estado |
 |---|---|---|
 | 1a. La orden de parar un workflow que arranca se pierde | `stop-starting-workflow` | **Fusionada**: [#10300](https://github.com/apache/hop/pull/10300) |
-| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | Aprobada: [#10302](https://github.com/apache/hop/pull/10302) |
-| 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | Aprobada: [#10304](https://github.com/apache/hop/pull/10304) |
+| 1b. El estado de un workflow sin resultado da error | `workflow-status-without-result` | **Fusionada**: [#10302](https://github.com/apache/hop/pull/10302) |
+| 1c. Hop Server rechaza contraseñas con ñ o tildes | `server-login-utf8` | **Fusionada**: [#10304](https://github.com/apache/hop/pull/10304) |
 | 1d. El MCP no contesta nunca si a un plugin le falta una clase | `mcp-answer-on-missing-class` | **Fusionada**: [#10306](https://github.com/apache/hop/pull/10306) |
 | 1e. Al reemplazar un transform, filas buenas acaban en la rama de errores | `replace-keeps-error-handling` | **Fusionada**: [#10308](https://github.com/apache/hop/pull/10308) |
-| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | Aprobada: [#10310](https://github.com/apache/hop/pull/10310) |
+| 1f. No se guarda la unidad de caducidad de Cassandra | `save-enum-with-body` | **Fusionada**: [#10310](https://github.com/apache/hop/pull/10310) |
 | 1g. `hop run` espera para siempre si el Hop Server deja de contestar | `remote-run-always-ends` | **Fusionada**: [#10312](https://github.com/apache/hop/pull/10312) |
-| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | Aprobada: [#10314](https://github.com/apache/hop/pull/10314) |
-| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | Aprobada: [#10316](https://github.com/apache/hop/pull/10316) |
-| 1j. Guardar una pestaña pisa sin avisar lo que otro escribió en el archivo | `gui-save-asks-first` | Sin revisar: [#10334](https://github.com/apache/hop/pull/10334) |
+| 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | **Fusionada**: [#10314](https://github.com/apache/hop/pull/10314) |
+| 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | **Fusionada**: [#10316](https://github.com/apache/hop/pull/10316) |
+| 1j. Guardar una pestaña pisa sin avisar lo que otro escribió en el archivo | `gui-save-asks-first` | Corregida: [#10334](https://github.com/apache/hop/pull/10334) |
 | 1k. Listar la auditoría es más lento cuantas más ejecuciones guarda | `list-newest-executions` | **Se puede publicar ya** |
 | 1l. Listar la auditoría de un servidor hace cientos de peticiones | `remote-list-one-request` | **Se puede publicar ya** |
 | 1m. Una ejecución desaparece un momento cada vez que se guarda | `execution-never-gone` | **Se puede publicar ya** |
-| 2. Ejecutar y parar flujos en local | `mcp-run-scope` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
+| 2. Ejecutar y parar flujos en local | `mcp-start-execution` | **Se puede publicar ya** |
 | 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
 | 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
 | 5. Propuesta de Live Sync, sin código | | Publicada, sin respuesta todavía: [#10335](https://github.com/apache/hop/issues/10335) |
 | 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Aprobada: [#10318](https://github.com/apache/hop/pull/10318) |
-| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | Aprobada: [#10320](https://github.com/apache/hop/pull/10320) |
-| 8. Parámetros, manejo de errores, copias y particiones | `mcp-pipeline-settings` | Cuando fusionen la 7 |
+| 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | **Fusionada**: [#10320](https://github.com/apache/hop/pull/10320) |
+| 8. Parámetros, manejo de errores, copias y particiones | `mcp-configure-pipeline` | **Se puede publicar ya** |
 | 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Corregida: [#10322](https://github.com/apache/hop/pull/10322) |
-| 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Sin revisar: [#10325](https://github.com/apache/hop/pull/10325) |
+| 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Corregida: [#10325](https://github.com/apache/hop/pull/10325) |
 | 11. Deshacer un cambio aplicado | `mcp-undo-proposal` | Aprobada: [#10327](https://github.com/apache/hop/pull/10327) |
 | 12. Comparar dos flujos | `mcp-compare-files` | Aprobada: [#10329](https://github.com/apache/hop/pull/10329) |
 | 13. Comparar dos entornos | `mcp-compare-environments` | Cuando fusionen la 9 |
 | 14. Ver filas de muestra de una ejecución | `mcp-execution-rows` | Cuando fusionen la 2 |
 | 15. Tapar la clave de un parámetro o una variable | `mcp-xml-named-secrets` | Cuando fusionen [#10276](https://github.com/apache/hop/pull/10276) |
 | 19. Live Sync: ver en el lienzo lo que cambia el agente | `gui-mark-changes` | Cuando fusionen [#10334](https://github.com/apache/hop/pull/10334) |
-| 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Sin revisar: [#10337](https://github.com/apache/hop/pull/10337) |
+| 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Corregida: [#10337](https://github.com/apache/hop/pull/10337) |
 | 17. Ver las tablas y columnas de una base de datos | `mcp-database-tables` | Cuando fusionen la 4 |
-| 18. Buscar un texto en los flujos y scripts | `mcp-search-files` | Cuando fusionen [#10274](https://github.com/apache/hop/pull/10274) |
+| 18. Buscar un texto en los flujos y scripts | `mcp-find-in-files` | **Se puede publicar ya** |
 
-«Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están aprobados [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276).
+«Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están [#10274](https://github.com/apache/hop/pull/10274), fusionado, y [#10276](https://github.com/apache/hop/pull/10276), aprobado.
 
-**Qué pasará cuando fusionen #10274.** Chocan con él #10318, #10322, #10327 y #10329, porque todos añaden cosas a las mismas listas. Ya están unidos y probados en las ramas `next/...`, y después se podrán fusionar en cualquier orden. #10276 va el último, como pidió el revisor. Ese día se publican también la 2 y la 18.
+**Qué puede fusionar Apache ya.** #10318, #10322, #10325, #10327, #10329, #10334 y #10337 están unidos con su `main` y no chocan entre sí: da igual el orden. #10276 va el último, como pidió el revisor. La 2, la 8 y la 18 chocan con alguno de ellos en las listas de herramientas. Sus textos lo avisan, y las pondré al día cuando entren.
 
-La rama `mcp-all` tiene todo junto, con los pull requests [#10274](https://github.com/apache/hop/pull/10274) y [#10276](https://github.com/apache/hop/pull/10276). Sirve para probarlo, no para publicarla.
+La rama `mcp-all` tiene todo junto. Sirve para probarlo, no para publicarla.
 
 Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una entrega, las siguientes pueden chocar en la documentación y las listas de herramientas: hay que ponerlas al día antes de publicarlas.
 
@@ -61,7 +61,7 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Un pipeline parado mientras se prepara termina sin tocar ninguna fila ni ninguna tabla.** Y si lo arrancas otra vez en el servidor, se puede volver a parar. Antes no.
 - **El tercer fallo lo encontré al arreglar el segundo.** Si paras un pipeline antes de su primera fila, o la consulta de origen falla, *Table output* vaciaba la tabla y no escribía nada. También lo hacían los cargadores de SQL Server, Snowflake, Vertica, Redshift y CrateDB. Solo pasa con la opción de vaciar la tabla.
 - **Los cargadores los probé con pruebas simuladas,** no con esas bases de datos de verdad. *Table output* sí lo probé con SQLite.
-- **Cuando fusionen 1a y 1h,** la entrega 2 se puede simplificar: lleva un rodeo para esos dos fallos. En `mcp-all` ya quité el de los pipelines.
+- **Con 1a y 1h fusionadas,** la entrega 2 ya no lleva el rodeo para esos dos fallos. Sesenta ejecuciones paradas nada más arrancar se pararon todas.
 
 ## Crear proyectos y entornos, e instalar plugins (9)
 
@@ -136,7 +136,7 @@ Entrar en la 2.21 depende de los responsables de Apache Hop. Cuando fusionen una
 - **Con tus dos equipos,** la HP Mini como servidor: tres vueltas de 21 comprobaciones sin fallos, un corte de red de 95 segundos, el servidor apagado a la mitad y Claude cambiando un flujo abierto en Hop. Después de corregir lo que encontró tu equipo, repetí las tres vueltas aquí con un servidor igual de lento.
 - **Todo junto en `mcp-all`:** las 635 pruebas del MCP y 298 comprobaciones de integración, por STDIO y por HTTP, en un Hop casi completo, sin fallos.
 - **Cada rama por separado:** las pruebas completas de lo que toca, la licencia, el estilo y el formato.
-- **El guion:** 47 pruebas con un GitHub simulado, también cortándolo en cada paso.
+- **El guion:** 45 pruebas con un GitHub simulado, también cortándolo en cada paso.
 - **Lo que no hice:** la compilación completa de Hop. Apache la hará al recibir cada pull request.
 - **Una prueba de Hop falla en mi máquina,** `HopSvgGraphics2DTest`, porque le falta un tipo de letra. También falla sin mis cambios.
-- **Cuatro pruebas de Hop fallan de vez en cuando,** también sin mis cambios: `finishedListenerFailureStillCompletesAndRestoresContext`, `failingPipelineCompletedExtensionPointIsCountedBeforeWaitersAreReleased`, `aDriverPreparesEveryConnectedTransformOnce` y `workflowSignalledBeforeItStartsIsStopped`. Si alguna sale en rojo en un pull request, basta con repetirla. La última la arregla la 1a.
+- **Cuatro pruebas de Hop fallan de vez en cuando,** también sin mis cambios: `finishedListenerFailureStillCompletesAndRestoresContext`, `failingPipelineCompletedExtensionPointIsCountedBeforeWaitersAreReleased`, `aDriverPreparesEveryConnectedTransformOnce` y `workflowSignalledBeforeItStartsIsStopped`. Si alguna sale en rojo en un pull request, basta con repetirla. La última ya está arreglada con la 1a.
