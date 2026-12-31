@@ -46,6 +46,10 @@ public class HopServerWorkflowStatus {
 
   @Getter @Setter private String workflowName;
   @Getter @Setter private String id;
+
+  /** The id of the execution in an execution information location: older servers don't send it. */
+  @Getter @Setter private String executionId;
+
   @Getter @Setter private String statusDescription;
   @Getter @Setter private String errorDescription;
 
@@ -119,6 +123,7 @@ public class HopServerWorkflowStatus {
     xml.append(XmlHandler.openTag(XML_TAG)).append(Const.CR);
     xml.append("  ").append(XmlHandler.addTagValue("workflowname", workflowName));
     xml.append("  ").append(XmlHandler.addTagValue("id", id));
+    xml.append("  ").append(XmlHandler.addTagValue("execution_id", executionId));
     xml.append("  ").append(XmlHandler.addTagValue("status_desc", statusDescription));
     xml.append("  ").append(XmlHandler.addTagValue("error_desc", errorDescription));
     xml.append("  ")
@@ -159,6 +164,7 @@ public class HopServerWorkflowStatus {
     this();
     workflowName = XmlHandler.getTagValue(workflowStatusNode, "workflowname");
     id = XmlHandler.getTagValue(workflowStatusNode, "id");
+    executionId = XmlHandler.getTagValue(workflowStatusNode, "execution_id");
     statusDescription = XmlHandler.getTagValue(workflowStatusNode, "status_desc");
     errorDescription = XmlHandler.getTagValue(workflowStatusNode, "error_desc");
     logDate = XmlHandler.stringToDate(XmlHandler.getTagValue(workflowStatusNode, CONST_LOG_DATE));

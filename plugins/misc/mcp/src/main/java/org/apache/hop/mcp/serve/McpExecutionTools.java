@@ -26,7 +26,6 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -113,8 +112,11 @@ public final class McpExecutionTools {
 
   private static final long READ_AGAIN_MILLIS = 100;
 
-  /** How many of the newest executions are looked at to find that of a container. */
+  /** Among how many of the newest executions that of a container is looked for. */
   private static final int MAX_LOOKED_AT = 100;
+
+  /** How many of those are read at a time: what was just started is one of the first. */
+  private static final int READ_AT_ONCE = 10;
 
   /** How many of the files this server sent to a Hop server are remembered. */
   private static final int MAX_SENT = 1000;
@@ -219,35 +221,36 @@ public final class McpExecutionTools {
     sentFiles.put(id, filename);
   }
 
-  /** The ids of the newest executions in a location, first of what nothing else started. */
-  Set<String> newestIds(String locationName) throws HopException {
-    return read(locationName, McpExecutionTools::newestIds);
+  /** Refuse a location that can't be read. */
+  void requireReadable(String locationName) throws HopException {
+    read(locationName, location -> location.getExecutionIds(false, 1));
+  }
+
+  /** Whether a location has an execution (yet). */
+  boolean shows(String locationName, String id) throws HopException {
+    return readOnce(locationName, location -> location.getExecution(id) != null);
   }
 
   /**
-   * An older Hop server records what it runs as something another execution started, and some
-   * locations only list that when they are asked for it.
-   */
-  private static Set<String> newestIds(IExecutionInfoLocation location) throws HopException {
-    Set<String> ids = new LinkedHashSet<>(location.getExecutionIds(false, MAX_LOOKED_AT));
-    ids.addAll(location.getExecutionIds(true, MAX_LOOKED_AT));
-    return ids;
-  }
-
-  /**
-   * Find the execution of what runs in a container of a Hop server.
+   * Find the execution of what runs in a container of a Hop server, among those another execution
+   * started as well: an older server records it as one of them.
    *
    * @param containerId what the server calls it
-   * @param looked the ids of executions that are of something else, which aren't read again
-   * @return the id of the execution, or null when it isn't among the newest of the location (yet)
+   * @param others the ids of executions that are of something else, which aren't read again
+   * @return the id of the execution, or null when the location doesn't show it (yet)
    */
-  String findContainer(String locationName, String containerId, Set<String> looked)
+  String findContainer(String locationName, String containerId, Set<String> others)
       throws HopException {
     return readOnce(
         locationName,
         location -> {
-          for (String id : newestIds(location)) {
-            Execution execution = looked.contains(id) ? null : location.getExecution(id);
+          List<String> unknown =
+              location.getExecutionIds(true, MAX_LOOKED_AT).stream()
+                  .filter(id -> !others.contains(id))
+                  .limit(READ_AT_ONCE)
+                  .toList();
+          for (String id : unknown) {
+            Execution execution = location.getExecution(id);
             if (execution != null) {
               Map<String, String> details = execution.getEnvironmentDetails();
               if (details != null
@@ -255,7 +258,7 @@ public final class McpExecutionTools {
                       details.get(Execution.EnvironmentDetailType.ContainerId.name()))) {
                 return id;
               }
-              looked.add(id);
+              others.add(id);
             }
           }
           return null;
@@ -595,7 +598,7 @@ public final class McpExecutionTools {
                 + locationName
                 + "': "
                 + e.getMessage();
-        LogChannel.GENERAL.logError(message);
+        LogChannel.GENERAL.logError(message, e);
         throw new HopException(message + ". What runs there can go on meanwhile. Try again later");
       } catch (Exception e) {
         if (attempt < READ_ATTEMPTS

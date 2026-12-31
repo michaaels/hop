@@ -301,8 +301,9 @@ public final class McpRunTools implements AutoCloseable {
     Duration wait = configuration.remote() == null ? startWait : startWait.multipliedBy(2);
     boolean recorded = run.awaitRecorded(wait);
     if (run.id() == null) {
+      String whyGivenUp = engine.whyGivenUp(wait);
       run.stop();
-      throw notStarted(run, type, configuration, wait);
+      throw notStarted(run, type, whyGivenUp);
     }
     log.logBasic("Started " + run);
     Map<String, Object> result = new LinkedHashMap<>();
@@ -322,8 +323,7 @@ public final class McpRunTools implements AutoCloseable {
   }
 
   /** Why there is no execution to follow, without what the settings say. */
-  private static HopException notStarted(
-      McpRuns.Run run, String type, RunConfiguration configuration, Duration wait) {
+  private static HopException notStarted(McpRuns.Run run, String type, String whyGivenUp) {
     Throwable failure = run.failure();
     if (failure instanceof McpRuns.NotStartedException) {
       return new HopException(NOTHING_STARTED + failure.getMessage());
@@ -336,21 +336,13 @@ public final class McpRunTools implements AutoCloseable {
               + FailureClassifier.classify(failure)
               + "]: the log of this server says why");
     }
-    return new HopException(
-        "The "
-            + type
-            + " is stopped, as "
-            + (configuration.remote() == null
-                ? "it didn't get going within "
-                : "execution information location '"
-                    + configuration.location()
-                    + "' didn't show it within ")
-            + wait.toSeconds()
-            + " seconds"
-            + (configuration.remote() == null
-                ? ": the log of this server can say why"
-                : ". That has to be one that shows what the Hop server records, such as a Remote"
-                    + " location on that server"));
+    return new HopException("The " + type + " is stopped, as " + whyGivenUp);
+  }
+
+  private static String neverGotGoing(Duration waited) {
+    return "it didn't get going within "
+        + waited.toSeconds()
+        + " seconds: the log of this server can say why";
   }
 
   Map<String, Object> stopExecution(Map<String, Object> arguments) {
@@ -648,6 +640,11 @@ public final class McpRunTools implements AutoCloseable {
       return recorded;
     }
 
+    @Override
+    public String whyGivenUp(Duration waited) {
+      return neverGotGoing(waited);
+    }
+
     /** Starting its threads makes a pipeline forget an earlier stop: that one waits for them. */
     @Override
     public void stop() {
@@ -687,6 +684,11 @@ public final class McpRunTools implements AutoCloseable {
     public boolean isRecorded() {
       // Active once the listeners that record it are done
       return workflow.isActive() || workflow.isFinished();
+    }
+
+    @Override
+    public String whyGivenUp(Duration waited) {
+      return neverGotGoing(waited);
     }
 
     @Override

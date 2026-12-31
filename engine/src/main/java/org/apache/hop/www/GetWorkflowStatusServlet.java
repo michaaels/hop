@@ -129,6 +129,7 @@ public class GetWorkflowStatusServlet extends BaseHttpServlet implements IHopSer
 
           HopServerWorkflowStatus workflowStatus =
               new HopServerWorkflowStatus(workflowName, id, workflow.getStatusDescription());
+          workflowStatus.setExecutionId(workflow.getLogChannelId());
           workflowStatus.setFirstLoggingLineNr(startLineNr);
           workflowStatus.setLastLoggingLineNr(lastLineNr);
           workflowStatus.setLogDate(workflow.getExecutionStartDate());
