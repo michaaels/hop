@@ -22,7 +22,7 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | 2. Fedora: compilar Hop 2.21 | local | hecho |
 | 3. HP Mini: instalarlo, poner la contraseña y arrancar el servidor | local, y la persona para la contraseña | hecho |
 | 4. Fedora: preparar el proyecto | local, y la persona para la contraseña | hecho |
-| 5. Prueba automática, tres vueltas | local | pendiente |
+| 5. Prueba automática, tres vueltas | local | hecho |
 | 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | pendiente |
 | 7. Apagar el servidor con un `hop run` en marcha | local | pendiente |
 | 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | pendiente |
@@ -133,10 +133,19 @@ Si hace falta, se añade también `--env HOP_JAVA_HOME=...`.
 | Ensayo de la nube, servidor muy lento, 1 | 21 de 21 | 46 s | — | nada |
 | Ensayo de la nube, servidor muy lento, 2 | 21 de 21 | 49 s | 430 MB | nada |
 | Ensayo de la nube, corte de red de 90 s | 7 de 7 | 103 s | — | nada |
-| HP Mini, 1 | | | | |
-| HP Mini, 2 | | | | |
-| HP Mini, 3 | | | | |
+| HP Mini, tres intentos | 0: no pudo empezar | 1 s cada uno | 317 MB | la contraseña no era la misma en los dos equipos; Hop contestó 401 |
+| HP Mini, 1 | 21 de 21 | 94 s | 361 MB | nada |
+| HP Mini, 2 | 21 de 21 | 78 s | 398 MB | nada |
+| HP Mini, 3 | 21 de 21 | 84 s | 414 MB | nada |
 | HP Mini, corte de red | | | | |
+
+Visto en las tres vueltas buenas, sin que nada fallara:
+
+- La contraseña lleva letras como la `ñ`, y el servidor la acepta.
+- Ningún `NullPointerException` en el registro del servidor, y tampoco otras excepciones. Con Hop 2.20 había varias.
+- La memoria del servidor subió en cada vuelta: 361, 398 y 414 MB, sin swap. Con tres vueltas no se sabe si se estabiliza.
+- El historial tardó 1,6, 2,6 y 3,4 s, mientras la auditoría crecía hasta 60 entradas. Conviene mirar si sigue creciendo.
+- Parar un flujo nada más arrancarlo tarda entre 7 y 8,4 s en total, de los que 3 son la espera del propio guion.
 
 Notas de los pasos 7 y 8:
 
@@ -148,3 +157,4 @@ Notas de los pasos 7 y 8:
 - 2026-12-30 · equipo local · Paso 2 hecho. Compilado a la primera en 4 min 24 s con un JDK 21, descargando las dependencias. `monetdb`, `kafka` y `splunk` también compilaron, sin tocar `assemblies/plugins/pom.xml`. En `plugins/misc` están `lint` y `mcp`. El archivo del cliente ocupa 423 MB. Entre código, dependencias y Hop descomprimido hicieron falta unos 3 GB, no 8.
 - 2026-12-30 · equipo local · Paso 3 hecho. En la HP Mini (Atom N455, 955 MB de RAM), copiar el archivo tardó 39 s y descomprimirlo, 20 s. La persona puso la contraseña. El servidor tardó 76 s en arrancar; con Hop 2.20 fueron 50 s. Usa 303 MB, sin swap, solo escucha en su dirección y responde 401. Ningún `NullPointerException` en el registro.
 - 2026-12-30 · equipo local · Paso 4 hecho. Creados el proyecto, el entorno y el índice del MCP. La contraseña lleva letras como la `ñ`. Una nota anterior decía lo contrario por error: la primera que se puso en la HP Mini no las llevaba y no era la misma que en la Fedora. La persona la cambió y se reinició el servidor. Para mejorar: que `servidor.sh clave` avise si la contraseña no lleva ninguna de esas letras, porque ahora solo lo sugiere al pedirla.
+- 2026-12-30 · equipo local · Paso 5 hecho: tres vueltas seguidas, 21 de 21 en cada una, y `NullPointerException en el registro: 0`. Antes hubo tres intentos fallidos porque la contraseña no coincidía.
