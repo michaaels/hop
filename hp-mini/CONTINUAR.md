@@ -24,7 +24,7 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | 4. Fedora: preparar el proyecto | local, y la persona para la contraseña | hecho |
 | 5. Prueba automática, tres vueltas | local | hecho |
 | 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | hecho |
-| 7. Apagar el servidor con un `hop run` en marcha | local | pendiente |
+| 7. Apagar el servidor con un `hop run` en marcha | local | hecho |
 | 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | pendiente |
 | 9. Revisar los resultados y corregir | nube | pendiente |
 
@@ -154,7 +154,12 @@ Paso 6:
 - **Solo la primera consulta tardó 30 s.** Las siguientes tardaron 14,3, 2,6 y casi todas 0,1 s.
 - **El mensaje empeora después de la primera.** La primera dice que el servidor «doesn't answer» y que lo que se ejecuta allí puede seguir. Las demás solo dicen `[CONNECTIVITY]: the log of this server says why`, sin esa explicación. Convendría que todas lo explicaran igual.
 
-Notas de los pasos 7 y 8:
+Paso 7:
+
+- **Funcionó.** Con el servidor apagado a los 15 s, `hop run` terminó solo 8,8 s después, con código de salida 1. Ya no espera para siempre.
+- Lo intentó cuatro veces, cada 2 s, con un aviso en cada una. El error final dice que ya no puede leer el estado y que el flujo puede seguir en el servidor. Después imprime unas 40 líneas de traza de Java, que no añaden nada para quien lo lee.
+
+Notas del paso 8:
 
 - …
 
@@ -166,3 +171,4 @@ Notas de los pasos 7 y 8:
 - 2026-12-30 · equipo local · Paso 4 hecho. Creados el proyecto, el entorno y el índice del MCP. La contraseña lleva letras como la `ñ`. Una nota anterior decía lo contrario por error: la primera que se puso en la HP Mini no las llevaba y no era la misma que en la Fedora. La persona la cambió y se reinició el servidor. Para mejorar: que `servidor.sh clave` avise si la contraseña no lleva ninguna de esas letras, porque ahora solo lo sugiere al pedirla.
 - 2026-12-30 · equipo local · Paso 5 hecho: tres vueltas seguidas, 21 de 21 en cada una, y `NullPointerException en el registro: 0`. Antes hubo tres intentos fallidos porque la contraseña no coincidía.
 - 2026-12-30 · equipo local · Paso 6 hecho: 7 de 7 con la red cortada unos 95 s. Vuelven a estar activos el cable y la WiFi, y el servidor sigue en marcha. En pausa antes del paso 7, a petición de la persona.
+- 2026-12-30 · equipo local · Paso 7 hecho: `hop run` terminó con un error 8,8 s después de apagar el servidor. Servidor arrancado de nuevo, con 279 MB. MCP `hop-221` dado de alta para el paso 8.
