@@ -50,7 +50,7 @@ I also tried it with a Caching File, a remote and a PostgreSQL location, and wit
 
 b9d3e85c fixes two more things that I found while looking for the same kind of problem. `get_execution` sometimes said that there was no execution while Hop was saving it: 42 of 1,072 times, with a Caching File location. And a run configuration of an engine that isn't installed was said not to exist.
 
-Could you take another look?
+It's joined with `main` in d59c7cee. Could you take another look?
 FIN_DEL_TEXTO
 cat > "$carpeta/respuesta10352.md" <<'FIN_DEL_TEXTO'
 Thanks! Both are fixed:
@@ -60,7 +60,7 @@ Thanks! Both are fixed:
 
 `max_errors`, `max_pct_errors` and `min_pct_rows` have to be a whole number or a variable now. Hop doesn't start a pipeline with anything else in them.
 
-Could you take another look?
+It's joined with `main` in 11dbf459. Could you take another look?
 FIN_DEL_TEXTO
 cat > "$carpeta/respuesta10354.md" <<'FIN_DEL_TEXTO'
 Thanks, good that you tried that! It's fixed in 0b09c12b and 6d95c6da, for both tools:
@@ -74,7 +74,7 @@ Thanks, good that you tried that! It's fixed in 0b09c12b and 6d95c6da, for both 
 
 The default value of a parameter such as `DB_PASSWORD` is still served, as `get_transform` does. I have a change for that, on top of #10276.
 
-Could you take another look?
+It's joined with `main` in 4871813b. Could you take another look?
 FIN_DEL_TEXTO
 cat > "$carpeta/respuesta10322.md" <<'FIN_DEL_TEXTO'
 I went through this once more for the kind of thing you found, in 10be1454 and 34e48224:
