@@ -63,6 +63,12 @@ public final class McpToolSet {
   private final McpApplyTools applyTools;
 
   /**
+   * The proposals of the one client over STDIO, for a person who decides on them. Null when nothing
+   * is proposed.
+   */
+  @Getter private final McpProposalReview review;
+
+  /**
    * @param scopes the scopes to serve
    * @param projectName the name of the project, or null for none: the read tools serve its nodes of
    *     the knowledge store
@@ -126,6 +132,7 @@ public final class McpToolSet {
         asked.contains(McpScope.APPLY) && proposeTools != null
             ? new McpApplyTools(proposeTools, logging)
             : null;
+    review = proposeTools == null ? null : new McpProposalReview(proposeTools, logging);
     if (asked.contains(McpScope.READ)) {
       // Files are validated only in a project: their paths are relative to its home
       McpValidateTools validateTools =

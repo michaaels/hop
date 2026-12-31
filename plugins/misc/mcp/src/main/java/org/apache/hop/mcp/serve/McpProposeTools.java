@@ -292,7 +292,8 @@ public final class McpProposeTools {
             jsonMapper,
             LIST_PROPOSALS,
             "List the proposals this server keeps for you: id, type, path, whether it is a new file,"
-                + " when it expires and how many errors the static checks found.",
+                + " when it expires and how many errors the static checks found. 'decided' tells"
+                + " which ones a person applied or rejected in Hop GUI.",
             """
             {"type": "object", "properties": {}}
             """,
@@ -429,7 +430,11 @@ public final class McpProposeTools {
     String id = McpTools.text(arguments, "id");
     McpProposal proposal = proposals.get(owner, id);
     if (proposal == null) {
-      throw new HopException("There is no proposal with id '" + id + "'; it may have expired");
+      McpProposals.Decision decision = proposals.getDecision(owner, id);
+      throw new HopException(
+          decision == null
+              ? "There is no proposal with id '" + id + "'; it may have expired"
+              : decision.describe());
     }
     return served(proposal, true);
   }
@@ -452,6 +457,11 @@ public final class McpProposeTools {
     }
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("proposals", served);
+    List<String> decisions =
+        proposals.listDecisions(owner).stream().map(McpProposals.Decision::describe).toList();
+    if (!decisions.isEmpty()) {
+      result.put("decided", decisions);
+    }
     return result;
   }
 
@@ -609,6 +619,12 @@ public final class McpProposeTools {
     result.put(PATH, proposal.path());
     result.put(CREATE, proposal.create());
     result.put("expires", proposal.expires().toString());
+    if (proposals.isReviewed()) {
+      result.put(
+          "review",
+          "Hop GUI shows this proposal to the person, who can apply or reject it there: ask them to"
+              + " look at it. list_proposals tells what they decided");
+    }
     if (!proposal.warnings().isEmpty()) {
       result.put("warnings", proposal.warnings());
     }

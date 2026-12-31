@@ -158,7 +158,7 @@ public final class McpApplyTools {
     String owner = proposeTools.owner();
     McpProposal proposal = proposeTools.proposals().get(owner, id);
     if (proposal == null) {
-      throw new HopException(noProposal(id));
+      throw new HopException(noProposal(owner, id));
     }
     if (proposal.toolId() != null) {
       return applyAgentToolProposal(owner, proposal);
@@ -352,7 +352,7 @@ public final class McpApplyTools {
     String owner = proposeTools.owner();
     McpProposal proposal = proposeTools.proposals().remove(owner, id);
     if (proposal == null) {
-      throw new HopException(noProposal(id));
+      throw new HopException(noProposal(owner, id));
     }
     log.logBasic(
         "Rejected proposal "
@@ -465,11 +465,14 @@ public final class McpApplyTools {
     return owner == null ? "" : " of " + owner;
   }
 
-  private static String noProposal(String id) {
-    return "There is no proposal with id '"
-        + id
-        + "'; it may have expired, or been applied or"
-        + " rejected";
+  private String noProposal(String owner, String id) {
+    McpProposals.Decision decision = proposeTools.proposals().getDecision(owner, id);
+    return decision == null
+        ? "There is no proposal with id '"
+            + id
+            + "'; it may have expired, or been applied or"
+            + " rejected"
+        : decision.describe();
   }
 
   static String notApplied(String id) {

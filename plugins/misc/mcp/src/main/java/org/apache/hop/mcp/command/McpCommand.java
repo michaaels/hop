@@ -42,6 +42,7 @@ import org.apache.hop.hop.plugin.IHopCommand;
 import org.apache.hop.mcp.config.McpConfiguration;
 import org.apache.hop.mcp.config.McpServeTransport;
 import org.apache.hop.mcp.harvest.McpHarvester;
+import org.apache.hop.mcp.review.McpReviewClient;
 import org.apache.hop.mcp.serve.McpCallerTools;
 import org.apache.hop.mcp.serve.McpHttpServer;
 import org.apache.hop.mcp.serve.McpHttpSettings;
@@ -216,10 +217,30 @@ public class McpCommand implements Callable<Integer>, IHopCommand, IHasHopMetada
         List<SyncToolSpecification> tools = toolSet.tools(server.getJsonMapper());
         warnWithoutTools(log, configuration, tools.isEmpty());
         log.logBasic("Serving " + served + " over stdin and stdout");
-        server.serve(System.in, protocol, tools, McpStdioServer.instructions(project, tools));
+        try (McpReviewClient review = review(toolSet, projectHome, configuration, log)) {
+          server.serve(
+              System.in,
+              protocol,
+              review == null ? tools : review.naming(tools),
+              McpStdioServer.instructions(project, tools));
+        }
       }
     }
     return 0;
+  }
+
+  /** What shows the proposals in Hop GUI when it has the project open; null without proposals. */
+  private McpReviewClient review(
+      McpToolSet toolSet, String projectHome, McpConfiguration configuration, ILogChannel log)
+      throws HopException {
+    if (toolSet.getReview() == null) {
+      return null;
+    }
+    McpReviewClient review =
+        new McpReviewClient(
+            projectHome, variables, configuration.getName(), toolSet.getReview(), log);
+    review.start();
+    return review;
   }
 
   /**

@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.apache.hop.core.encryption.Encr;
 import org.apache.hop.core.exception.HopException;
@@ -48,7 +49,8 @@ public final class CanvasChanges {
   /** What happened to a transform, an action or a hop. */
   public enum Change {
     ADDED("ui/images/change-added.svg"),
-    CHANGED("ui/images/change-changed.svg");
+    CHANGED("ui/images/change-changed.svg"),
+    DELETED(null);
 
     private final String image;
 
@@ -56,7 +58,7 @@ public final class CanvasChanges {
       this.image = image;
     }
 
-    /** What marks it on the canvas. */
+    /** What marks it on the canvas. Something that is deleted can't be marked. */
     public SvgFile getImage() {
       return new SvgFile(image, CanvasChanges.class.getClassLoader());
     }
@@ -85,7 +87,14 @@ public final class CanvasChanges {
   private static final String RENAMED = "";
 
   /** The settings of something before it changed and now, null when it isn't there. */
-  private record Settings(String before, String now) {}
+  private record Settings(String before, String now) {
+    Change change() {
+      if (now == null) {
+        return Change.DELETED;
+      }
+      return before == null ? Change.ADDED : Change.CHANGED;
+    }
+  }
 
   /** What changed, by the name of a transform or action, or by Hop. */
   private final Map<Object, Settings> changes;
@@ -228,11 +237,29 @@ public final class CanvasChanges {
     return change(new Hop(from, to));
   }
 
+  /** What is gone isn't on the canvas. */
   private Change change(Object part) {
     Settings settings = changes.get(part);
-    if (settings == null || settings.now() == null) {
-      return null;
-    }
-    return settings.before() == null ? Change.ADDED : Change.CHANGED;
+    return settings == null || settings.now() == null ? null : settings.change();
+  }
+
+  /**
+   * Everything that changed, what was deleted included: transforms or actions by their name, and
+   * then hops by the names of what they connect, with an arrow in between.
+   */
+  public Map<String, Change> all() {
+    Map<String, Change> nodes = new TreeMap<>();
+    Map<String, Change> hops = new TreeMap<>();
+    changes.forEach(
+        (part, settings) -> {
+          if (part instanceof Hop hop) {
+            hops.put(hop.from() + " \u2192 " + hop.to(), settings.change());
+          } else {
+            nodes.put((String) part, settings.change());
+          }
+        });
+    Map<String, Change> all = new LinkedHashMap<>(nodes);
+    all.putAll(hops);
+    return all;
   }
 }
