@@ -35,6 +35,58 @@ al_salir() {
   fi
 }
 trap al_salir EXIT
+cat > "$carpeta/respuesta10349.md" <<'FIN_DEL_TEXTO'
+Thanks, good catch! Fixed in 205d911a as you suggest: the files give their own path, and a name that is no path falls back to the move.
+
+`HopVfsMoveFileTest` has a folder with a `%` now, which `getFilename()` got wrong as well, and one with a `[`, which is no path for VFS. I can't run it on Windows either.
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10350.md" <<'FIN_DEL_TEXTO'
+Thanks! Both are in c6be9fad:
+
+- The location is opened first, and nothing is started when that fails. One that opens but can't save, as on a full disk, left a workflow running without a record too: `start_execution` stops that and says so. Both have a test.
+- THREAT_MODEL.md and SECURITY.md tell of the run scope.
+
+b9d3e85c fixes two more things that I found while looking for the same kind of problem. `get_execution` sometimes said that there was no execution while Hop was saving it: 42 of 1,072 times, with a Caching File location. And a run configuration of an engine that isn't installed was said not to exist.
+
+Could you take another look?
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10352.md" <<'FIN_DEL_TEXTO'
+Thanks! Both are fixed:
+
+- A hop that had all rows gives a warning when it becomes the error hop, in 6c7f7d40.
+- An empty default value or description empties it, in 6169082b. An empty value for any other property was skipped without a word as well: the edit is refused now, and says that it can't empty one.
+
+`max_errors`, `max_pct_errors` and `min_pct_rows` have to be a whole number or a variable now. Hop doesn't start a pipeline with anything else in them.
+
+Could you take another look?
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10354.md" <<'FIN_DEL_TEXTO'
+Thanks, good that you tried that! It's fixed in 0b09c12b and 6d95c6da, for both tools:
+
+- A text in quotes after the name of a secret is masked, also with a type, a comma or `||` in between. So is the word after an option such as `--token`, and a private key.
+- Names that only match a redact pattern count too, also without quotes, and so do names such as `KEY_PASSPHRASE` and `AccountKey`.
+- `get_execution_log` goes through the same code, so it masks them as well.
+- `McpNamedSecretsTest` has your examples, and the manual says what is still served: a secret without its name, as after `IDENTIFIED BY`.
+
+05a5baa1 fixes more that I found while looking for the same kind of problem: a link was followed out of the project, a file in UTF-16 was served without being redacted, and so was a secret on more than one line.
+
+The default value of a parameter such as `DB_PASSWORD` is still served, as `get_transform` does. I have a change for that, on top of #10276.
+
+Could you take another look?
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10322.md" <<'FIN_DEL_TEXTO'
+I went through this once more for the kind of thing you found, in 10be1454 and 34e48224:
+
+- When a variable to remove is in another file of the environment, the refusal says which one.
+- A variable can have a name such as `AÑO`.
+- THREAT_MODEL.md and SECURITY.md cover this scope. The row in THREAT_MODEL.md is the same as in #10327, so they don't conflict.
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10327.md" <<'FIN_DEL_TEXTO'
+The row in THREAT_MODEL.md no longer names the tools that write one by one, in c38dabe9. It stays true with the scope of #10322 that way, which has the same row, so they don't conflict.
+FIN_DEL_TEXTO
+cat > "$carpeta/respuesta10334.md" <<'FIN_DEL_TEXTO'
+One more of the same kind, in 0c7e8061. Renaming a file in the Explorer updates the files that use it and loads their tabs again, so changes that weren't saved there were gone. It asks to save them first now, as the rename of a metadata object does, and has a UI test.
+FIN_DEL_TEXTO
 cat > "$carpeta/issue1j.md" <<'FIN_DEL_TEXTO'
 ### Apache Hop version?
 
@@ -1252,7 +1304,7 @@ cambio() {
 
 # Una respuesta falta si el pull request sigue abierto y no la tiene, aunque la pegaras a mano
 : > "$carpeta/respuestas"
-for n in ; do
+for n in 10349 10350 10352 10354 10322 10327 10334; do
   abierto=$(pide "repos/$REPO/pulls/$n" 'select(.state == "open") | .number')
   [ -n "$abierto" ] || continue
   EMPIEZA=$(head -c 60 "$carpeta/respuesta$n.md")

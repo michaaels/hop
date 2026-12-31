@@ -1,6 +1,6 @@
 # Qué hay preparado para Apache Hop 2.21, y qué decidí por ti
 
-Todo está en ramas de `michaaels/hop`. Hay veinticinco pull requests en Apache Hop: once fusionados, cuatro aprobados, cuatro corregidos a la espera de otra mirada y seis recién publicados. Ocho entregas más esperan a que fusionen algo antes. En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
+Todo está en ramas de `michaaels/hop`. Hay veinticinco pull requests en Apache Hop: once fusionados, seis aprobados y ocho corregidos a la espera de otra mirada. Ocho entregas más esperan a que fusionen algo antes. Lo que se comprueba antes de publicar está en [antes-de-publicar.md](antes-de-publicar.md). En [`tabla-de-paso.md`](tabla-de-paso.md) está dónde queda cada herramienta de tu conector. El guion `publicar-en-apache-hop.sh` responde a las revisiones y publica lo que ya se puede, con una sola pregunta.
 
 ## Qué está publicado y qué espera
 
@@ -16,16 +16,16 @@ Todo está en ramas de `michaaels/hop`. Hay veinticinco pull requests en Apache 
 | 1h. La orden de parar un pipeline que se está preparando se pierde | `stop-preparing-pipeline` | **Fusionada**: [#10314](https://github.com/apache/hop/pull/10314) |
 | 1i. Parar o fallar antes de la primera fila vacía la tabla de destino | `stopped-does-not-empty-table` | **Fusionada**: [#10316](https://github.com/apache/hop/pull/10316) |
 | 1j. Guardar una pestaña pisa sin avisar lo que otro escribió en el archivo | `gui-save-asks-first` | Corregida: [#10334](https://github.com/apache/hop/pull/10334) |
-| 1k. Listar la auditoría es más lento cuantas más ejecuciones guarda | `list-newest-executions` | Sin revisar: [#10345](https://github.com/apache/hop/pull/10345) |
-| 1l. Listar la auditoría de un servidor hace cientos de peticiones | `remote-list-one-request` | Sin revisar: [#10347](https://github.com/apache/hop/pull/10347) |
-| 1m. Una ejecución desaparece un momento cada vez que se guarda | `execution-never-gone` | Sin revisar: [#10349](https://github.com/apache/hop/pull/10349) |
-| 2. Ejecutar y parar flujos en local | `mcp-start-execution` | Sin revisar: [#10350](https://github.com/apache/hop/pull/10350) |
+| 1k. Listar la auditoría es más lento cuantas más ejecuciones guarda | `list-newest-executions` | Aprobado: [#10345](https://github.com/apache/hop/pull/10345) |
+| 1l. Listar la auditoría de un servidor hace cientos de peticiones | `remote-list-one-request` | Aprobado: [#10347](https://github.com/apache/hop/pull/10347) |
+| 1m. Una ejecución desaparece un momento cada vez que se guarda | `execution-never-gone` | Corregido, a la espera de otra mirada: [#10349](https://github.com/apache/hop/pull/10349) |
+| 2. Ejecutar y parar flujos en local | `mcp-start-execution` | Corregido, a la espera de otra mirada: [#10350](https://github.com/apache/hop/pull/10350) |
 | 3. Lo mismo en un Hop Server | `mcp-run-remote` | Cuando fusionen la 2 |
 | 4. Probar conexiones y verificar archivos | `mcp-run-checks` | Cuando fusionen la 2 |
 | 5. Propuesta de Live Sync, sin código | | Publicada, sin respuesta todavía: [#10335](https://github.com/apache/hop/issues/10335) |
 | 6. El agente puede leer el manual de Hop | `mcp-get-documentation` | Aprobada: [#10318](https://github.com/apache/hop/pull/10318) |
 | 7. El agente ve para qué sirve cada opción y qué valores acepta | `mcp-all-options` | **Fusionada**: [#10320](https://github.com/apache/hop/pull/10320) |
-| 8. Parámetros, manejo de errores, copias y particiones | `mcp-configure-pipeline` | Sin revisar: [#10352](https://github.com/apache/hop/pull/10352) |
+| 8. Parámetros, manejo de errores, copias y particiones | `mcp-configure-pipeline` | Corregido, a la espera de otra mirada: [#10352](https://github.com/apache/hop/pull/10352) |
 | 9. Crear proyectos y entornos, e instalar plugins | `mcp-manage-scope` | Corregida: [#10322](https://github.com/apache/hop/pull/10322) |
 | 10. Buscar qué flujos usan una tabla | `mcp-table-uses` | Corregida: [#10325](https://github.com/apache/hop/pull/10325) |
 | 11. Deshacer un cambio aplicado | `mcp-undo-proposal` | Aprobada: [#10327](https://github.com/apache/hop/pull/10327) |
@@ -37,7 +37,7 @@ Todo está en ramas de `michaaels/hop`. Hay veinticinco pull requests en Apache 
 | 16. Ordenar el dibujo de un flujo | `mcp-arrange` | Corregida: [#10337](https://github.com/apache/hop/pull/10337) |
 | 17. Ver las tablas y columnas de una base de datos | `mcp-database-tables` | Cuando fusionen la 4 |
 | 20. Live Sync: aplicar o rechazar en Hop lo que propone el agente | `mcp-review-in-gui` | Cuando fusionen la 11 y la 19 |
-| 18. Buscar un texto en los flujos y scripts | `mcp-find-in-files` | Sin revisar: [#10354](https://github.com/apache/hop/pull/10354) |
+| 18. Buscar un texto en los flujos y scripts | `mcp-find-in-files` | Corregido, a la espera de otra mirada: [#10354](https://github.com/apache/hop/pull/10354) |
 
 «Corregida» es que el revisor pidió algo, ya está hecho y falta que lo mire otra vez. También están [#10274](https://github.com/apache/hop/pull/10274), fusionado, y [#10276](https://github.com/apache/hop/pull/10276), aprobado.
 
