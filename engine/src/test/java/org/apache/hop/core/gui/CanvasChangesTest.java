@@ -190,6 +190,21 @@ class CanvasChangesTest {
         changes.and(CanvasChanges.between(between, CanvasChanges.partsOf(pipeline))));
   }
 
+  @Test
+  void anUndoTakesTheMarkOfWhatItPutsBack() {
+    TransformMeta read = pipeline.findTransform("Read");
+    read.setDescription("The orders of today");
+    pipeline.addTransform(new TransformMeta("Count", new DummyMeta()));
+    CanvasChanges changes = changes();
+
+    read.setDescription(null);
+    CanvasChanges left = changes.stillIn(CanvasChanges.partsOf(pipeline));
+
+    assertNull(left.of("Read"));
+    assertEquals(Change.ADDED, left.of("Count"));
+    assertSame(CanvasChanges.NONE, changes.stillIn(before));
+  }
+
   /** What the person changes in between isn't what something else changed. */
   @Test
   void onlyWhatComesFromOutsideIsCompared() {

@@ -7902,6 +7902,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
   }
 
   private void restoreAfterSnapshot() {
+    outsideChanges = outsideChanges.stillIn(CanvasChanges.partsOf(pipelineMeta));
     pipelineMeta.setInternalHopVariables(variables);
     clearSettings();
     snapshotUndo.resetPositionUndoMark();
@@ -8313,11 +8314,15 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
   @Override
   public void reload() {
     CanvasChanges.Parts before = CanvasChanges.partsOf(pipelineMeta);
+    byte[] snapshot = captureUndoSnapshot();
     try {
-      fileGuard.remember(getFilename(), variables);
       pipelineMeta.loadXml(getFilename(), hopGui.getMetadataProvider(), hopGui.getVariables());
+      fileGuard.remember(getFilename(), variables);
       outsideChanges =
           outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(pipelineMeta)));
+      // One step for the undo button, however much changed
+      commitDialogUndo(snapshot);
+      rememberSavedSnapshot();
     } catch (HopXmlException | HopMissingPluginsException e) {
       LogChannel.GENERAL.logError("Error reloading pipeline xml file", e);
     }

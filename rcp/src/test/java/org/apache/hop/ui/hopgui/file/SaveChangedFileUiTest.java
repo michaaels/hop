@@ -203,6 +203,24 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
         });
   }
 
+  /** Such as one with the marks of a conflict in git: the tab keeps what it has. */
+  @ParameterizedTest
+  @EnumSource
+  void aFileThatCantBeReadStillAsks(Kind kind) {
+    onTab(
+        kind,
+        (bot, tab, file) -> {
+          String theirs = "<<<<<<< HEAD" + System.lineSeparator() + Files.readString(file);
+          Files.writeString(file, theirs);
+          onUi(tab::reload);
+
+          CompletableFuture<Object> save = later(() -> save(tab));
+          answer(bot, CHANGED_TITLE, "No");
+          save.get(10, TimeUnit.SECONDS);
+          assertEquals(theirs, Files.readString(file));
+        });
+  }
+
   /** Hop GUI already asks whether to overwrite the other file. */
   @ParameterizedTest
   @EnumSource
@@ -247,6 +265,40 @@ class SaveChangedFileUiTest extends GraphCanvasTestBase {
           clickAndCatchDialogs(bot, graph.getCanvas(), 1, new Point(500, 400), 1, 0);
           assertSame(CanvasChanges.NONE, onUi(graph::getOutsideChanges));
         });
+  }
+
+  /** Whatever something else changed at once, and nothing of what the person did before. */
+  @ParameterizedTest
+  @EnumSource
+  void whatSomethingElseChangedIsOneUndoStep(Kind kind) {
+    onTab(
+        kind,
+        (bot, tab, file) -> {
+          write(kind, file, "theirs", "Load", "Mail");
+          assertEquals(Change.ADDED, onUi(() -> reload(tab).of("Load")));
+          assertFalse(onUi(tab::hasChanged));
+
+          onUi(() -> undo(tab));
+          assertEquals("mine", onUi(() -> ((AbstractMeta) tab.getSubject()).getDescription()));
+          assertTrue(onUi(tab::hasChanged), "the file has something else");
+          assertSame(
+              CanvasChanges.NONE, onUi(((HopGuiAbstractGraph) tab)::getOutsideChanges), "gone");
+          assertEquals("theirs", descriptionIn(kind, file));
+
+          onUi(() -> redo(tab));
+          assertEquals("theirs", onUi(() -> ((AbstractMeta) tab.getSubject()).getDescription()));
+          assertFalse(onUi(tab::hasChanged));
+        });
+  }
+
+  private static Object undo(IHopFileTypeHandler tab) {
+    tab.undo();
+    return tab;
+  }
+
+  private static Object redo(IHopFileTypeHandler tab) {
+    tab.redo();
+    return tab;
   }
 
   private static CanvasChanges reload(IHopFileTypeHandler tab) {
