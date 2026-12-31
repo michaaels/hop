@@ -226,11 +226,6 @@ public final class McpExecutionTools {
     sentFiles.put(id, filename);
   }
 
-  /** Refuse a location that can't be read. */
-  void requireReadable(String locationName) throws HopException {
-    read(locationName, location -> location.getExecutionIds(false, 1));
-  }
-
   /** Whether a location has an execution (yet). */
   boolean shows(String locationName, String id) throws HopException {
     return readOnce(locationName, location -> location.getExecution(id) != null);
@@ -671,15 +666,8 @@ public final class McpExecutionTools {
   }
 
   /** What a tool refuses, to tell from what goes wrong in a location. */
-  private static class RefusedException extends HopException {
+  private static final class RefusedException extends HopException {
     RefusedException(String message) {
-      super(message);
-    }
-  }
-
-  /** There is no such execution, or there will be: some have no file while they are saved. */
-  private static final class MissingException extends RefusedException {
-    MissingException(String message) {
       super(message);
     }
   }
@@ -697,9 +685,6 @@ public final class McpExecutionTools {
       try {
         return readOnce(locationName, action);
       } catch (RefusedException e) {
-        if (e instanceof MissingException && attempt < READ_ATTEMPTS && pause()) {
-          continue;
-        }
         throw e;
       } catch (McpServerWait.SilentServerException e) {
         String message =
@@ -783,22 +768,41 @@ public final class McpExecutionTools {
     }
   }
 
+  /**
+   * Check that a location of the project can be opened.
+   *
+   * @throws HopException when it can't be, with what a client may know of it
+   */
+  void requireLocation(String locationName) throws HopException {
+    read(locationName, location -> location.getExecutionIds(false, 1));
+  }
+
+  /** Whether a location of the project has an execution. */
+  boolean isRecorded(String locationName, String id) throws HopException {
+    return read(locationName, location -> find(location, id) != null);
+  }
+
+  /** An execution, or null. Its file is gone for a moment each time Hop saves it. */
+  private static Execution find(IExecutionInfoLocation location, String id) throws HopException {
+    Execution execution = location.getExecution(id);
+    for (int attempt = 1; execution == null && attempt < READ_ATTEMPTS && pause(); attempt++) {
+      execution = location.getExecution(id);
+    }
+    return execution;
+  }
+
   /** The execution of a pipeline or workflow with this id, when this server serves it. */
   private Execution servedExecution(IExecutionInfoLocation location, String locationName, String id)
       throws HopException {
-    String missing =
-        "There is no execution of a pipeline or workflow with id '"
-            + id
-            + "' in execution information location '"
-            + locationName
-            + "'";
-    Execution execution = location.getExecution(id);
-    if (execution == null) {
-      throw new MissingException(missing);
-    }
+    Execution execution = find(location, id);
     // Another project is none of the caller's business, so its execution isn't there
-    if (!isRun(execution) || !isOfProject(execution)) {
-      throw new RefusedException(missing);
+    if (execution == null || !isRun(execution) || !isOfProject(execution)) {
+      throw new RefusedException(
+          "There is no execution of a pipeline or workflow with id '"
+              + id
+              + "' in execution information location '"
+              + locationName
+              + "'");
     }
     if (isExcluded(filename(execution))) {
       throw new RefusedException(

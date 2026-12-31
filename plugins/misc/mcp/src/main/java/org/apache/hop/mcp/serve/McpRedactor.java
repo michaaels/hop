@@ -156,8 +156,7 @@ public final class McpRedactor {
   private final McpNamedValues namedValues =
       new McpNamedValues(this::isSecretName, this::redactCredentials);
 
-  private final McpNamedSecrets namedSecrets =
-      new McpNamedSecrets(this::isSecretName);
+  private final McpNamedSecrets namedSecrets = new McpNamedSecrets(this::isSecretName);
 
   private final List<Pattern> patterns;
   private final Pattern encodedPassword;

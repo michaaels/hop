@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
@@ -44,6 +45,7 @@ import org.apache.hop.core.vfs.HopVfs;
 import org.apache.hop.execution.ExecutionInfoLocation;
 import org.apache.hop.metadata.api.IHopMetadata;
 import org.apache.hop.metadata.api.IHopMetadataProvider;
+import org.apache.hop.metadata.api.IHopMetadataSerializer;
 import org.apache.hop.pipeline.PipelineMeta;
 import org.apache.hop.pipeline.config.IPipelineEngineRunConfiguration;
 import org.apache.hop.pipeline.config.PipelineRunConfiguration;
@@ -300,6 +302,15 @@ public final class McpRunTools implements AutoCloseable {
     }
 
     String type = pipeline ? McpProposeTools.TYPE_PIPELINE : McpProposeTools.TYPE_WORKFLOW;
+    if (configuration.remote() == null) {
+      try {
+        // Hop runs a workflow without a word when it can't record it
+        executions.requireLocation(configuration.location());
+      } catch (HopException e) {
+        // It is logged: with the cause, the client would get the message twice
+        throw new HopException(NOTHING_STARTED + e.getMessage().strip());
+      }
+    }
     McpRuns.Run run =
         runs.start(
             owner,
@@ -314,6 +325,16 @@ public final class McpRunTools implements AutoCloseable {
       throw notStarted(run, type, whyGivenUp);
     }
     log.logBasic("Started " + run);
+    if (recorded && !isRecorded(configuration.location(), run)) {
+      run.stop();
+      run.awaitEnd(STOP_WAIT);
+      throw new HopException(
+          "The "
+              + type
+              + " was started, but Hop couldn't record it in execution information location '"
+              + configuration.location()
+              + "', so it is stopped: the log of this server says why");
+    }
     Map<String, Object> result = new LinkedHashMap<>();
     result.put(ID, run.id());
     result.put("location", configuration.location());
@@ -351,6 +372,15 @@ public final class McpRunTools implements AutoCloseable {
     return "it didn't get going within "
         + waited.toSeconds()
         + " seconds: the log of this server can say why";
+  }
+
+  /** Whether its location has it, or can't tell at the moment. */
+  private boolean isRecorded(String location, McpRuns.Run run) {
+    try {
+      return executions.isRecorded(location, run.id());
+    } catch (HopException e) {
+      return true;
+    }
   }
 
   Map<String, Object> stopExecution(Map<String, Object> arguments) {
@@ -467,18 +497,17 @@ public final class McpRunTools implements AutoCloseable {
       Function<T, RunConfiguration> describe,
       String type)
       throws HopException {
-    List<RunConfiguration> all = new ArrayList<>();
-    for (T configuration : metadataProvider.getSerializer(metadataClass).loadAll()) {
-      all.add(describe.apply(configuration));
-    }
+    IHopMetadataSerializer<T> serializer = metadataProvider.getSerializer(metadataClass);
     List<String> locations =
         metadataProvider.getSerializer(ExecutionInfoLocation.class).listObjectNames();
     List<String> servers = metadataProvider.getSerializer(HopServerMeta.class).listObjectNames();
     String asked = StringUtils.trimToNull(Objects.toString(arguments.get(RUN_CONFIGURATION), null));
+    List<RunConfiguration> all = serializer.loadAll().stream().map(describe).toList();
+    // By its name: loadAll() leaves out what it can't load, as when the engine isn't installed
     RunConfiguration found =
-        all.stream()
-            .filter(c -> asked == null ? c.isDefault() : asked.equals(c.name()))
-            .findFirst()
+        (asked == null
+                ? all.stream().filter(RunConfiguration::isDefault).findFirst()
+                : Optional.ofNullable(serializer.load(asked)).map(describe))
             .orElse(null);
     String problem;
     if (found != null) {

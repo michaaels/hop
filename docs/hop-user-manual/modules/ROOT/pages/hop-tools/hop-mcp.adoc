@@ -246,6 +246,7 @@ What the server offers depends on the scopes the MCP configuration allows.
 
 *Read tools* is on by default, *Propose tools*, *Apply tools*, *Run tools* and *Manage tools* are off.
 The apply tools need the propose tools: without them there is nothing to apply, and Hop logs an error.
+Leave the read tools on next to the run tools: `get_execution` is one of them, and tells how an execution went.
 The read tools and `get_proposal`, `list_proposals`, `get_transform`, `get_action`, `get_metadata_object`, `compare_files`, `search_files`, `get_file`, `get_execution_log`, `get_execution_rows`, `lint_file`, `list_projects`, `compare_environments` and `list_plugins` are read-only; `apply_proposal` and `undo_proposal` are the only tools that write to the files of the project, and the other manage tools are the only ones that change the Hop installation.
 What `start_execution` starts can do anything Hop can.
 The other run tools run no pipeline or workflow, but reach the systems those use.
@@ -465,6 +466,7 @@ It runs as `hop run` would run it, from the file as it is now:
 
 `runConfiguration` is the name of a xref:pipeline/pipeline-run-configurations/pipeline-run-configurations.adoc[pipeline] or xref:workflow/workflow-run-configurations/workflow-run-configurations.adoc[workflow run configuration] of the project; left out, it is the default one.
 It has to use the local or the remote engine, and to name an xref:metadata-types/execution-information-location.adoc[execution information location]: that is where `get_execution` reads how it went.
+Nothing is started when that location can't be opened, and what Hop can't record in it is stopped.
 With the local engine it runs in the process of `hop mcp serve`, with the remote one <<_on_a_hop_server,on a Hop server>>.
 `parameters` are values for parameters the file declares.
 The execution gets the variables of the project, as in Hop GUI.
