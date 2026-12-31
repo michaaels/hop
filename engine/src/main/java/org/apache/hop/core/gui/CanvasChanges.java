@@ -20,6 +20,7 @@ package org.apache.hop.core.gui;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.apache.hop.core.encryption.Encr;
@@ -76,10 +77,16 @@ public final class CanvasChanges {
   /** The name of a transform or action itself: the first one in its XML. */
   private static final Pattern NAME = Pattern.compile("<name>[^<]*</name>");
 
-  /** What changed, by the name of a transform or action, or by Hop. */
-  private final Map<Object, Change> changes;
+  /** What a transform or action was that had another name: not the same, and not new either. */
+  private static final String RENAMED = "";
 
-  private CanvasChanges(Map<Object, Change> changes) {
+  /** The settings of something before it changed and now, null when it isn't there. */
+  private record Settings(String before, String now) {}
+
+  /** What changed, by the name of a transform or action, or by Hop. */
+  private final Map<Object, Settings> changes;
+
+  private CanvasChanges(Map<Object, Settings> changes) {
     this.changes = changes;
   }
 
@@ -133,33 +140,38 @@ public final class CanvasChanges {
 
   /** What changed from the one to the other. */
   public static CanvasChanges between(Parts before, Parts after) {
-    Map<Object, Change> changes = new HashMap<>();
+    CanvasChanges changes = new CanvasChanges(new HashMap<>());
     Map<String, String> oldNames = oldNames(before.nodes, after.nodes);
     after.nodes.forEach(
-        (name, settings) -> {
-          if (oldNames.containsKey(name)) {
-            changes.put(name, Change.CHANGED);
-          } else {
-            compare(name, before.nodes.get(name), settings, changes);
-          }
-        });
+        (name, settings) ->
+            changes.put(
+                name, oldNames.containsKey(name) ? RENAMED : before.nodes.get(name), settings));
     after.hops.forEach(
         (hop, settings) -> {
           Hop old =
               new Hop(
                   oldNames.getOrDefault(hop.from(), hop.from()),
                   oldNames.getOrDefault(hop.to(), hop.to()));
-          compare(hop, before.hops.get(old), settings, changes);
+          changes.put(hop, before.hops.get(old), settings);
         });
-    return changes.isEmpty() ? NONE : new CanvasChanges(changes);
+    before.nodes.forEach((name, settings) -> changes.putGone(name, settings, after.nodes));
+    before.hops.forEach((hop, settings) -> changes.putGone(hop, settings, after.hops));
+    return changes.changes.isEmpty() ? NONE : changes;
   }
 
-  private static void compare(
-      Object part, String before, String after, Map<Object, Change> changes) {
-    if (before == null) {
-      changes.put(part, Change.ADDED);
-    } else if (!before.equals(after)) {
-      changes.put(part, Change.CHANGED);
+  private void put(Object part, String before, String now) {
+    boolean wasNeverThere = now == null && RENAMED.equals(before);
+    if (wasNeverThere || Objects.equals(before, now)) {
+      changes.remove(part);
+    } else {
+      changes.put(part, new Settings(before, now));
+    }
+  }
+
+  /** What is gone can come back. */
+  private void putGone(Object part, String before, Map<?, String> after) {
+    if (!after.containsKey(part)) {
+      put(part, before, null);
     }
   }
 
@@ -184,28 +196,32 @@ public final class CanvasChanges {
     return oldNames;
   }
 
-  /** These changes, and the ones that came after them. */
+  /** These changes, and the ones that came after them. What is as it was at first didn't change. */
   public CanvasChanges and(CanvasChanges later) {
-    if (later.changes.isEmpty()) {
-      return this;
-    }
-    Map<Object, Change> all = new HashMap<>(changes);
-    // What was added is still new when it changes again
-    later.changes.forEach(all::putIfAbsent);
-    return new CanvasChanges(all);
+    CanvasChanges all = new CanvasChanges(new HashMap<>(changes));
+    later.changes.forEach(
+        (part, settings) -> {
+          Settings first = changes.get(part);
+          all.put(part, first == null ? settings.before() : first.before(), settings.now());
+        });
+    return all.changes.isEmpty() ? NONE : all;
   }
 
   /** What happened to a transform or action, or null when nothing did. */
   public Change of(String name) {
-    return changes.get(name);
+    return change(name);
   }
 
   /** What happened to the hop between two transforms or actions, or null when nothing did. */
   public Change of(String from, String to) {
-    return changes.get(new Hop(from, to));
+    return change(new Hop(from, to));
   }
 
-  public boolean isEmpty() {
-    return changes.isEmpty();
+  private Change change(Object part) {
+    Settings settings = changes.get(part);
+    if (settings == null || settings.now() == null) {
+      return null;
+    }
+    return settings.before() == null ? Change.ADDED : Change.CHANGED;
   }
 }

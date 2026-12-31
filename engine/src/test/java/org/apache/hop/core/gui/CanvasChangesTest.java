@@ -20,7 +20,6 @@ package org.apache.hop.core.gui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.apache.hop.core.gui.CanvasChanges.Change;
 import org.apache.hop.core.gui.CanvasChanges.Parts;
@@ -66,7 +65,6 @@ class CanvasChangesTest {
     pipeline.findTransform("Write").setSelected(true);
 
     assertSame(CanvasChanges.NONE, changes());
-    assertTrue(CanvasChanges.NONE.isEmpty());
   }
 
   @Test
@@ -120,7 +118,11 @@ class CanvasChangesTest {
     pipeline.removePipelineHop(0);
     pipeline.removeTransform(1);
 
-    assertTrue(changes().isEmpty());
+    CanvasChanges changes = changes();
+
+    assertNull(changes.of("Read"));
+    assertNull(changes.of("Write"));
+    assertNull(changes.of("Read", "Write"));
   }
 
   @Test
@@ -158,6 +160,48 @@ class CanvasChangesTest {
 
     assertEquals(Change.ADDED, both.of("Count"), "it is still new");
     assertEquals(Change.CHANGED, both.of("Read"));
-    assertSame(first, first.and(CanvasChanges.NONE));
+    assertEquals(Change.ADDED, first.and(CanvasChanges.NONE).of("Count"));
+  }
+
+  /** As an AI agent does when it is asked to undo what it did. */
+  @Test
+  void whatIsPutBackAsItWasDidNotChange() {
+    TransformMeta read = pipeline.findTransform("Read");
+    TransformMeta write = pipeline.findTransform("Write");
+    TransformMeta count = new TransformMeta("Count", new DummyMeta());
+    read.setDescription("The orders of today");
+    write.setName("Done");
+    pipeline.removePipelineHop(0);
+    pipeline.addTransform(count);
+    pipeline.addPipelineHop(new PipelineHopMeta(read, count));
+    CanvasChanges changes = changes();
+    Parts between = CanvasChanges.partsOf(pipeline);
+    assertEquals(Change.CHANGED, changes.of("Read"));
+    assertEquals(Change.CHANGED, changes.of("Done"));
+
+    read.setDescription(null);
+    write.setName("Write");
+    pipeline.removePipelineHop(0);
+    pipeline.removeTransform(2);
+    pipeline.addPipelineHop(new PipelineHopMeta(read, write));
+
+    assertSame(
+        CanvasChanges.NONE,
+        changes.and(CanvasChanges.between(between, CanvasChanges.partsOf(pipeline))));
+  }
+
+  /** What the person changes in between isn't what something else changed. */
+  @Test
+  void onlyWhatComesFromOutsideIsCompared() {
+    pipeline.findTransform("Read").setDescription("The orders of today");
+    CanvasChanges first = changes();
+
+    pipeline.findTransform("Write").setDescription("By hand");
+    Parts between = CanvasChanges.partsOf(pipeline);
+    pipeline.findTransform("Read").setDescription(null);
+
+    assertSame(
+        CanvasChanges.NONE,
+        first.and(CanvasChanges.between(between, CanvasChanges.partsOf(pipeline))));
   }
 }
