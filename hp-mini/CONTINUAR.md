@@ -21,7 +21,7 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | 1. Escribir los guiones y ensayarlos | nube | hecho |
 | 2. Fedora: compilar Hop 2.21 | local | hecho |
 | 3. HP Mini: instalarlo, poner la contraseña y arrancar el servidor | local, y la persona para la contraseña | hecho |
-| 4. Fedora: preparar el proyecto | local, y la persona para la contraseña | pendiente |
+| 4. Fedora: preparar el proyecto | local, y la persona para la contraseña | hecho |
 | 5. Prueba automática, tres vueltas | local | pendiente |
 | 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | pendiente |
 | 7. Apagar el servidor con un `hop run` en marcha | local | pendiente |
@@ -147,3 +147,4 @@ Notas de los pasos 7 y 8:
 - 2026-12-30 · nube · Paso 1 hecho. Compilado entero el Hop 2.21 con todas las ramas juntas. Ensayados los pasos 3 a 7 con dos instalaciones en una misma máquina, una contraseña con `ñ` y el servidor en un solo núcleo muy ocupado. Al apagar el servidor, `hop run` terminó con un error a los 9 segundos. Del paso 8 se ha ensayado que las marcas salen en el Hop de escritorio, no la conversación.
 - 2026-12-30 · equipo local · Paso 2 hecho. Compilado a la primera en 4 min 24 s con un JDK 21, descargando las dependencias. `monetdb`, `kafka` y `splunk` también compilaron, sin tocar `assemblies/plugins/pom.xml`. En `plugins/misc` están `lint` y `mcp`. El archivo del cliente ocupa 423 MB. Entre código, dependencias y Hop descomprimido hicieron falta unos 3 GB, no 8.
 - 2026-12-30 · equipo local · Paso 3 hecho. En la HP Mini (Atom N455, 955 MB de RAM), copiar el archivo tardó 39 s y descomprimirlo, 20 s. La persona puso la contraseña. El servidor tardó 76 s en arrancar; con Hop 2.20 fueron 50 s. Usa 303 MB, sin swap, solo escucha en su dirección y responde 401. Ningún `NullPointerException` en el registro.
+- 2026-12-30 · equipo local · Paso 4 hecho. Creados el proyecto, el entorno y el índice del MCP. La persona prefirió una contraseña sin `ñ` ni tildes, así que ese arreglo queda sin probar en los equipos de verdad. Para añadir: que `servidor.sh clave` avise si la contraseña no lleva ninguna, porque ahora solo lo sugiere al pedirla.
