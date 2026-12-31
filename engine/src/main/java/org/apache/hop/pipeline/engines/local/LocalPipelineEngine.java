@@ -469,8 +469,9 @@ public class LocalPipelineEngine extends Pipeline implements IPipelineEngine<Pip
     // Attach all the samplers to all the transform copies.
     //
     for (TransformMetaDataCombi combi : getTransforms()) {
-      List<IExecutionDataSamplerStore> samplerStores = new ArrayList<>();
-      samplerStoresMap.put(combi.transformName, samplerStores);
+      // The copies of a transform share its name
+      List<IExecutionDataSamplerStore> samplerStores =
+          samplerStoresMap.computeIfAbsent(combi.transformName, name -> new ArrayList<>());
 
       for (IExecutionDataSampler<?> sampler : samplers) {
         // Create a sampler store for the sampler
