@@ -62,6 +62,7 @@ import org.apache.hop.core.extension.HopExtensionPoint;
 import org.apache.hop.core.gui.AreaOwner;
 import org.apache.hop.core.gui.AreaOwner.AreaType;
 import org.apache.hop.core.gui.BasePainter;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.CanvasSvgRenderResult;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.HopLineShape;
@@ -214,6 +215,7 @@ import org.apache.hop.ui.hopgui.file.pipeline.extension.PipelineRenamedExtension
 import org.apache.hop.ui.hopgui.file.shared.CanvasToolTip;
 import org.apache.hop.ui.hopgui.file.shared.DrillDownGuiPlugin;
 import org.apache.hop.ui.hopgui.file.shared.ExecutionGuiSession;
+import org.apache.hop.ui.hopgui.file.shared.FileChangeGuard;
 import org.apache.hop.ui.hopgui.file.shared.HopGuiAbstractGraph;
 import org.apache.hop.ui.hopgui.file.shared.HopGuiGraphSnapshotUndo;
 import org.apache.hop.ui.hopgui.file.shared.HopGuiTooltipExtension;
@@ -535,6 +537,8 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
   public HopGuiPipelineUndoDelegate pipelineUndoDelegate;
   private final HopGuiGraphSnapshotUndo<PipelineMeta> snapshotUndo;
 
+  private final FileChangeGuard fileGuard = new FileChangeGuard();
+
   public HopGuiServerDelegate serverDelegate;
   public HopGuiNotePadDelegate notePadDelegate;
 
@@ -635,6 +639,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
             this::getFilename,
             this::restoreAfterSnapshot);
     snapshotUndo.initialize();
+    fileGuard.remember(pipelineMeta.getFilename(), variables);
     pipelineRunDelegate = new HopGuiPipelineRunDelegate(hopGui, this);
 
     serverDelegate = new HopGuiServerDelegate(hopGui, this);
@@ -1386,6 +1391,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
       if (selectionRegion.isEmpty()) {
         singleClick = true;
         singleClickType = SingleClickType.Pipeline;
+        outsideChanges = CanvasChanges.NONE;
         // End lasso immediately: otherwise mouseMove keeps resizing the rectangle after mouseup
         // until the deferred context dialog runs.
         selectionRegion = null;
@@ -5134,6 +5140,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
                 BaseMessages.getString(PKG, "HopGuiPipelineGraph.PipelineSource.TooltipSuffix"));
           }
           appendCopyCompletionTip(tip, iconTransformMeta);
+          appendOutsideChangeTip(tip, iconTransformMeta.getName());
           break;
         case TRANSFORM_OUTPUT_DATA:
           RowBuffer rowBuffer = (RowBuffer) areaOwner.getOwner();
@@ -5449,6 +5456,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
     context.outputHopRowsMap = outputHopRowsMap;
     context.drawingBorderAroundName = propsUi.isBorderDrawnAroundCanvasNames();
     context.showingDescriptions = propsUi.isShowingCanvasDescriptions();
+    context.changes = outsideChanges;
     context.mouseOverName = mouseOverName;
     context.mouseOverNoteLink = mouseOverNoteLink;
     context.stateMap = stateMap;
@@ -5526,6 +5534,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
       pipelinePainter.setShowingNavigationView(!PropsUi.getInstance().isHideViewportEnabled());
       pipelinePainter.setShowOriginBoundary(PropsUi.getInstance().isInfiniteCanvasMoveEnabled());
       pipelinePainter.setShowingDescriptions(PropsUi.getInstance().isShowingCanvasDescriptions());
+      pipelinePainter.setChanges(outsideChanges);
       pipelinePainter.setShowingSelectedTransformMetrics(
           PropsUi.getInstance().isShowingMetricsAboveRunningTransforms());
 
@@ -5857,6 +5866,9 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
           hopShell(), pipelineMeta, variables, saveMetadataProvider)) {
         return;
       }
+      if (!fileGuard.confirmSave(hopShell(), pipelineMeta.getFilename(), variables)) {
+        return;
+      }
 
       // Keep track of save
       //
@@ -5894,6 +5906,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
           perspective.refresh();
         }
       }
+      fileGuard.remember(pipelineMeta.getFilename(), variables);
     } catch (Exception e) {
       throw new HopException(
           "Error saving pipeline to file '" + pipelineMeta.getFilename() + "'", e);
@@ -5926,6 +5939,8 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
       }
 
       pipelineMeta.setFilename(filename);
+      // Replacing what is in that file is what was asked for
+      fileGuard.remember(filename, variables);
       save();
       hopGui.fileRefreshDelegate.register(filename, this);
 
@@ -6071,7 +6086,8 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
           } else {
             save();
           }
-          return true;
+          // Not when the save was called off after all
+          return !pipelineMeta.hasChanged();
         }
         // User doesn't want to save but close
         return (answer & SWT.NO) != 0;
@@ -7886,6 +7902,7 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
   }
 
   private void restoreAfterSnapshot() {
+    outsideChanges = outsideChanges.stillIn(CanvasChanges.partsOf(pipelineMeta));
     pipelineMeta.setInternalHopVariables(variables);
     clearSettings();
     snapshotUndo.resetPositionUndoMark();
@@ -8296,8 +8313,16 @@ public class HopGuiPipelineGraph extends HopGuiAbstractGraph
 
   @Override
   public void reload() {
+    CanvasChanges.Parts before = CanvasChanges.partsOf(pipelineMeta);
+    byte[] snapshot = captureUndoSnapshot();
     try {
+      fileGuard.remember(getFilename(), variables);
       pipelineMeta.loadXml(getFilename(), hopGui.getMetadataProvider(), hopGui.getVariables());
+      outsideChanges =
+          outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(pipelineMeta)));
+      // One step for the undo button, however much changed
+      commitDialogUndo(snapshot);
+      rememberSavedSnapshot();
     } catch (HopXmlException | HopMissingPluginsException e) {
       LogChannel.GENERAL.logError("Error reloading pipeline xml file", e);
     }

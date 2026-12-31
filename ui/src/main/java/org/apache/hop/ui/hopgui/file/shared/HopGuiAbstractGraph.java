@@ -22,9 +22,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
+import org.apache.hop.core.Const;
 import org.apache.hop.core.NotePadMeta;
 import org.apache.hop.core.gui.AreaOwner;
 import org.apache.hop.core.gui.AreaOwner.AreaType;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.Point;
 import org.apache.hop.core.gui.Rectangle;
@@ -36,6 +38,7 @@ import org.apache.hop.core.security.HopSecurity;
 import org.apache.hop.core.security.Permission;
 import org.apache.hop.core.variables.IVariables;
 import org.apache.hop.core.variables.Variables;
+import org.apache.hop.i18n.BaseMessages;
 import org.apache.hop.ui.core.ConstUi;
 import org.apache.hop.ui.core.PropsUi;
 import org.apache.hop.ui.core.gui.GuiMenuWidgets;
@@ -88,6 +91,12 @@ public abstract class HopGuiAbstractGraph extends DragViewZoomBase
    * workflows or their components.
    */
   protected Map<String, Object> stateMap;
+
+  /**
+   * What something else, such as an AI agent or a {@code git pull}, changed in the file while this
+   * tab showed it. It is marked on the canvas until a click on the empty canvas.
+   */
+  @Getter protected CanvasChanges outsideChanges = CanvasChanges.NONE;
 
   public HopGuiAbstractGraph(HopGui hopGui, Composite parent, int style) {
     super(parent, style);
@@ -193,6 +202,23 @@ public abstract class HopGuiAbstractGraph extends DragViewZoomBase
   protected boolean isToolTipShown(CanvasToolTip toolTip) {
     PropsUi props = hopGui.getProps();
     return props.showToolTips() && props.isCanvasToolTipShown(toolTip);
+  }
+
+  /** Say in the tooltip of a transform or action that something else added or changed it. */
+  protected void appendOutsideChangeTip(StringBuilder tip, String name) {
+    CanvasChanges.Change change = outsideChanges.of(name);
+    if (change == null || !isToolTipShown(CanvasToolTip.DESCRIPTION)) {
+      return;
+    }
+    if (!tip.isEmpty()) {
+      tip.append(Const.CR);
+    }
+    tip.append(
+        BaseMessages.getString(
+            HopGuiAbstractGraph.class,
+            change == CanvasChanges.Change.ADDED
+                ? "HopGuiAbstractGraph.AddedOutside.ToolTip"
+                : "HopGuiAbstractGraph.ChangedOutside.ToolTip"));
   }
 
   /**

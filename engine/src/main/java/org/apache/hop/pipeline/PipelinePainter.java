@@ -463,6 +463,8 @@ public class PipelinePainter extends BasePainter<PipelineHopMeta, TransformMeta>
           round(offset.y + n.y - 1));
     }
 
+    drawChanges();
+
     try {
       ExtensionPointHandler.callExtensionPoint(
           LogChannel.GENERAL, variables, HopExtensionPoint.PipelinePainterEnd.id, this);
@@ -471,6 +473,17 @@ public class PipelinePainter extends BasePainter<PipelineHopMeta, TransformMeta>
     }
 
     drawRect(selectionRectangle);
+  }
+
+  private void drawChanges() throws HopException {
+    for (PipelineHopMeta hop : pipelineMeta.getPipelineHops()) {
+      TransformMeta from = hop.getFromTransform();
+      TransformMeta to = hop.getToTransform();
+      drawHopChange(from.getName(), from.getLocation(), to.getName(), to.getLocation());
+    }
+    for (TransformMeta transform : pipelineMeta.getTransforms()) {
+      drawNodeChange(transform.getName(), transform.getLocation());
+    }
   }
 
   /**
@@ -1551,8 +1564,6 @@ public class PipelinePainter extends BasePainter<PipelineHopMeta, TransformMeta>
             // Only valid if both transforms are partitioned
             //
             if (fs.isPartitioned() && ts.isPartitioned()) {
-              // TODO explain in the UI what's going on.
-              //
               gc.drawImage(EImage.PARALLEL, mx, my, magnification);
               areaOwners.add(
                   new AreaOwner(

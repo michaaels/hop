@@ -272,6 +272,8 @@ public class WorkflowPainter extends BasePainter<WorkflowHopMeta, ActionMeta> {
           round(offset.y + n.y - 1));
     }
 
+    drawChanges();
+
     try {
       ExtensionPointHandler.callExtensionPoint(
           LogChannel.GENERAL, variables, HopExtensionPoint.WorkflowPainterEnd.id, this);
@@ -280,6 +282,17 @@ public class WorkflowPainter extends BasePainter<WorkflowHopMeta, ActionMeta> {
     }
 
     drawRect(selectionRectangle);
+  }
+
+  private void drawChanges() throws HopException {
+    for (WorkflowHopMeta hop : workflowMeta.getWorkflowHops()) {
+      ActionMeta from = hop.getFromAction();
+      ActionMeta to = hop.getToAction();
+      drawHopChange(from.getName(), from.getLocation(), to.getName(), to.getLocation());
+    }
+    for (ActionMeta action : workflowMeta.getActions()) {
+      drawNodeChange(action.getName(), action.getLocation());
+    }
   }
 
   protected void drawAction(ActionMeta actionMeta) throws HopException {

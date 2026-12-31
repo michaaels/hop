@@ -111,6 +111,9 @@ public abstract class BasePainter<H extends BaseHopMeta<?>, P extends IBaseMeta>
   /** In case we want to use metadata objects to help with drawing on the pipeline or workflow */
   protected IHopMetadataProvider metadataProvider;
 
+  /** What changed in the pipeline or workflow, to mark on the canvas. */
+  protected CanvasChanges changes = CanvasChanges.NONE;
+
   public BasePainter(
       IGc gc,
       IVariables variables,
@@ -448,6 +451,28 @@ public abstract class BasePainter<H extends BaseHopMeta<?>, P extends IBaseMeta>
 
   protected Point real2screen(int x, int y) {
     return new Point((int) (x + offset.x), (int) (y + offset.y));
+  }
+
+  /** Mark a transform or action when it changed, on the top right corner of its icon. */
+  protected void drawNodeChange(String name, Point location) throws HopException {
+    drawChange(changes.of(name), location.x + iconSize - iconSize / 4, location.y - iconSize / 4);
+  }
+
+  /** Mark a hop when it changed, halfway between the icons it connects. */
+  protected void drawHopChange(String from, Point fromLocation, String to, Point toLocation)
+      throws HopException {
+    drawChange(
+        changes.of(from, to),
+        (fromLocation.x + toLocation.x) / 2 + iconSize / 4,
+        (fromLocation.y + toLocation.y) / 2 + iconSize / 4);
+  }
+
+  private void drawChange(CanvasChanges.Change change, int x, int y) throws HopException {
+    if (change != null) {
+      Point screen = real2screen(x, y);
+      gc.drawImage(
+          change.getImage(), screen.x, screen.y, miniIconSize, miniIconSize, magnification, 0);
+    }
   }
 
   /**

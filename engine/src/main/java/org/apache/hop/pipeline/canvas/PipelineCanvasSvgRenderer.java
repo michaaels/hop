@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.gui.AreaOwner;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.CanvasSvgRenderResult;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.NotePadStyle;
@@ -88,6 +89,7 @@ public final class PipelineCanvasSvgRenderer {
     public ClassLoader emptyPipelineImageClassLoader;
     public String emptyPipelineMessage;
     public boolean darkMode;
+    public CanvasChanges changes = CanvasChanges.NONE;
     public Map<String, String> contrastingColorStrings;
   }
 
@@ -144,6 +146,7 @@ public final class PipelineCanvasSvgRenderer {
       pipelinePainter.setScreenMagnification(ctx.screenMagnification);
       pipelinePainter.setShowOriginBoundary(ctx.showOriginBoundary);
       pipelinePainter.setShowingDescriptions(ctx.showingDescriptions);
+      pipelinePainter.setChanges(ctx.changes);
       pipelinePainter.setShowingSelectedTransformMetrics(ctx.showingSelectedTransformMetrics);
 
       pipelinePainter.drawPipelineImage();

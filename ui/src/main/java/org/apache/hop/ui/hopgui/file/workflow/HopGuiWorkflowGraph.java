@@ -52,6 +52,7 @@ import org.apache.hop.core.extension.ExtensionPointHandler;
 import org.apache.hop.core.extension.HopExtensionPoint;
 import org.apache.hop.core.file.IHasFilename;
 import org.apache.hop.core.gui.AreaOwner;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.CanvasSvgRenderResult;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.HopLineShape;
@@ -143,6 +144,7 @@ import org.apache.hop.ui.hopgui.file.delegates.HopGuiNotePadDelegate;
 import org.apache.hop.ui.hopgui.file.shared.CanvasToolTip;
 import org.apache.hop.ui.hopgui.file.shared.DrillDownGuiPlugin;
 import org.apache.hop.ui.hopgui.file.shared.ExecutionGuiSession;
+import org.apache.hop.ui.hopgui.file.shared.FileChangeGuard;
 import org.apache.hop.ui.hopgui.file.shared.HopGuiAbstractGraph;
 import org.apache.hop.ui.hopgui.file.shared.HopGuiGraphSnapshotUndo;
 import org.apache.hop.ui.hopgui.file.shared.HopGuiTooltipExtension;
@@ -421,6 +423,8 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
   public HopGuiWorkflowRunDelegate workflowRunDelegate;
   public HopGuiWorkflowUndoDelegate workflowUndoDelegate;
   private final HopGuiGraphSnapshotUndo<WorkflowMeta> snapshotUndo;
+
+  private final FileChangeGuard fileGuard = new FileChangeGuard();
   public HopGuiWorkflowActionDelegate workflowActionDelegate;
   public HopGuiWorkflowHopDelegate workflowHopDelegate;
   public HopGuiNotePadDelegate notePadDelegate;
@@ -497,6 +501,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
             this::getFilename,
             this::restoreAfterSnapshot);
     snapshotUndo.initialize();
+    fileGuard.remember(workflowMeta.getFilename(), variables);
     workflowActionDelegate = new HopGuiWorkflowActionDelegate(hopGui, this);
     workflowHopDelegate = new HopGuiWorkflowHopDelegate(hopGui, this);
     notePadDelegate = new HopGuiNotePadDelegate(hopGui, this);
@@ -1177,6 +1182,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
       if (selectionRegion.isEmpty()) {
         singleClick = true;
         singleClickType = SingleClickType.Workflow;
+        outsideChanges = CanvasChanges.NONE;
         selectionRegion = null;
         canvas.setData("mode", "null");
         setCursor(null);
@@ -2858,12 +2864,12 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
 
   @Override
   public void pause() {
-    // TODO: Implement on a workflow level
+    // Not possible for workflows
   }
 
   @Override
   public void resume() {
-    // TODO: Implement on a workflow level
+    // Not possible for workflows
   }
 
   @Override
@@ -4142,6 +4148,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
               && !Utils.isEmpty(actionMetaInfo.getDescription())) {
             tip.append(actionMetaInfo.getDescription());
           }
+          appendOutsideChangeTip(tip, actionMetaInfo.getName());
           break;
         case ACTION_NAME:
           // A single click on the name opens the action dialog: say so.
@@ -4345,6 +4352,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
     context.zoomFactor = propsUi.getZoomFactor();
     context.drawingBorderAroundName = propsUi.isBorderDrawnAroundCanvasNames();
     context.showingDescriptions = propsUi.isShowingCanvasDescriptions();
+    context.changes = outsideChanges;
     context.mouseOverName = mouseOverName;
     context.mouseOverNoteLink = mouseOverNoteLink;
     context.magnification = (float) (magnification * PropsUi.getNativeZoomFactor());
@@ -4425,6 +4433,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
       workflowPainter.setShowingNavigationView(!PropsUi.getInstance().isHideViewportEnabled());
       workflowPainter.setShowOriginBoundary(PropsUi.getInstance().isInfiniteCanvasMoveEnabled());
       workflowPainter.setShowingDescriptions(PropsUi.getInstance().isShowingCanvasDescriptions());
+      workflowPainter.setChanges(outsideChanges);
 
       try {
         workflowPainter.drawWorkflow();
@@ -4717,6 +4726,7 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
   }
 
   private void restoreAfterSnapshot() {
+    outsideChanges = outsideChanges.stillIn(CanvasChanges.partsOf(workflowMeta));
     workflowMeta.setInternalHopVariables(variables);
     clearSettings();
     snapshotUndo.resetPositionUndoMark();
@@ -4909,6 +4919,9 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
           hopShell(), workflowMeta, variables, saveMetadataProvider)) {
         return;
       }
+      if (!fileGuard.confirmSave(hopShell(), workflowMeta.getFilename(), variables)) {
+        return;
+      }
 
       // Keep track of save
       //
@@ -4941,11 +4954,11 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
             log, variables, HopExtensionPoint.WorkflowAfterSave.id, workflowMeta);
 
         // If we create a new file, refresh the explorer perspective tree
-        // TODO: find a better way to refresh only a partial tree item
         if (!fileExist) {
           perspective.refresh();
         }
       }
+      fileGuard.remember(workflowMeta.getFilename(), variables);
     } catch (Exception e) {
       throw new HopException(
           "Error saving workflow to file '" + workflowMeta.getFilename() + "'", e);
@@ -4977,6 +4990,8 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
       }
 
       workflowMeta.setFilename(filename);
+      // Replacing what is in that file is what was asked for
+      fileGuard.remember(filename, variables);
       save();
       hopGui.fileRefreshDelegate.register(filename, this);
     } catch (Exception e) {
@@ -5409,7 +5424,8 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
           } else {
             save();
           }
-          return true;
+          // Not when the save was called off after all
+          return !workflowMeta.hasChanged();
         }
         // User doesn't want to save but close
         return (answer & SWT.NO) != 0;
@@ -6025,8 +6041,16 @@ public class HopGuiWorkflowGraph extends HopGuiAbstractGraph
 
   @Override
   public void reload() {
+    CanvasChanges.Parts before = CanvasChanges.partsOf(workflowMeta);
+    byte[] snapshot = captureUndoSnapshot();
     try {
+      fileGuard.remember(getFilename(), variables);
       workflowMeta.loadXml(hopGui.getVariables(), getFilename(), hopGui.getMetadataProvider());
+      outsideChanges =
+          outsideChanges.and(CanvasChanges.between(before, CanvasChanges.partsOf(workflowMeta)));
+      // One step for the undo button, however much changed
+      commitDialogUndo(snapshot);
+      rememberSavedSnapshot();
     } catch (HopXmlException e) {
       LogChannel.GENERAL.logError("Error reloading workflow xml file", e);
     }

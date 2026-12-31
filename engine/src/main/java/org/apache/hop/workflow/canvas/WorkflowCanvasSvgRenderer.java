@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.gui.AreaOwner;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.CanvasSvgRenderResult;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.Point;
@@ -76,6 +77,7 @@ public final class WorkflowCanvasSvgRenderer {
     public ClassLoader emptyWorkflowImageClassLoader;
     public String emptyWorkflowMessage;
     public boolean darkMode;
+    public CanvasChanges changes = CanvasChanges.NONE;
     public Map<String, String> contrastingColorStrings;
   }
 
@@ -133,6 +135,7 @@ public final class WorkflowCanvasSvgRenderer {
       workflowPainter.setScreenMagnification(ctx.screenMagnification);
       workflowPainter.setShowOriginBoundary(ctx.showOriginBoundary);
       workflowPainter.setShowingDescriptions(ctx.showingDescriptions);
+      workflowPainter.setChanges(ctx.changes);
 
       workflowPainter.drawWorkflow();
 

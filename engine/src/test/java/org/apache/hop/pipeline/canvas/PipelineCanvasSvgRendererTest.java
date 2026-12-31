@@ -32,8 +32,10 @@ import java.util.List;
 import java.util.Map;
 import org.apache.batik.anim.dom.SAXSVGDocumentFactory;
 import org.apache.batik.util.XMLResourceDescriptor;
+import org.apache.hop.core.encryption.Encr;
 import org.apache.hop.core.gui.AreaOwner;
 import org.apache.hop.core.gui.AreaOwner.AreaType;
+import org.apache.hop.core.gui.CanvasChanges;
 import org.apache.hop.core.gui.CanvasSvgRenderResult;
 import org.apache.hop.core.gui.DPoint;
 import org.apache.hop.core.gui.Point;
@@ -45,6 +47,7 @@ import org.apache.hop.pipeline.engine.EngineComponent.ComponentExecutionStatus;
 import org.apache.hop.pipeline.engine.IEngineComponent;
 import org.apache.hop.pipeline.engine.IPipelineEngine;
 import org.apache.hop.pipeline.transform.TransformMeta;
+import org.apache.hop.pipeline.transforms.dummy.DummyMeta;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.svg.SVGDocument;
@@ -60,6 +63,8 @@ class PipelineCanvasSvgRendererTest {
     cacheCanvasIcon("ui/images/success.svg");
     cacheCanvasIcon("ui/images/failure.svg");
     cacheCanvasIcon("ui/images/waiting.svg");
+    cacheCanvasIcon("ui/images/change-added.svg");
+    cacheCanvasIcon("ui/images/change-changed.svg");
   }
 
   @Test
@@ -317,6 +322,31 @@ class PipelineCanvasSvgRendererTest {
 
   private static boolean hasAreaType(CanvasSvgRenderResult result, AreaType areaType) {
     return result.getAreaOwners().stream().anyMatch(owner -> owner.getAreaType() == areaType);
+  }
+
+  @Test
+  void marksWhatChanged() throws Exception {
+    Encr.init("Hop");
+    PipelineMeta pipelineMeta = new PipelineMeta();
+    TransformMeta read = new TransformMeta("Read", new DummyMeta());
+    read.setLocation(100, 100);
+    pipelineMeta.addTransform(read);
+    CanvasChanges.Parts before = CanvasChanges.partsOf(pipelineMeta);
+    PipelineCanvasSvgRenderer.Context context = baseContext(pipelineMeta);
+    String green = "#0cb20f";
+    String yellow = "#ffcc00";
+    String unmarked = PipelineCanvasSvgRenderer.render(context).getSvg().toLowerCase();
+    assertFalse(unmarked.contains(green) || unmarked.contains(yellow));
+
+    read.setDescription("The orders of today");
+    TransformMeta write = new TransformMeta("Write", new DummyMeta());
+    write.setLocation(300, 100);
+    pipelineMeta.addTransform(write);
+    context.changes = CanvasChanges.between(before, CanvasChanges.partsOf(pipelineMeta));
+    String marked = PipelineCanvasSvgRenderer.render(context).getSvg().toLowerCase();
+
+    assertTrue(marked.contains(green), "added");
+    assertTrue(marked.contains(yellow), "changed");
   }
 
   private static PipelineCanvasSvgRenderer.Context baseContext(PipelineMeta pipelineMeta) {
