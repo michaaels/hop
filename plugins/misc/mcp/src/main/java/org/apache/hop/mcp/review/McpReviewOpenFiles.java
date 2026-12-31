@@ -40,14 +40,16 @@ record McpReviewOpenFiles(HopGui hopGui, String projectHome) {
   /** Whether it has changes there that aren't saved, which a proposal doesn't know about. */
   boolean hasChanged(McpReviewedProposal proposal) throws HopException {
     if (proposal.metadataType() != null) {
-      MetadataPerspective perspective = HopGui.getMetadataPerspective();
+      MetadataPerspective perspective =
+          hopGui.getPerspectiveManager().findPerspective(MetadataPerspective.class);
       MetadataEditor<?> editor =
           perspective == null
               ? null
               : perspective.findEditor(proposal.metadataType(), proposal.metadataName());
       return editor != null && editor.hasChanged();
     }
-    ExplorerPerspective perspective = HopGui.getExplorerPerspective();
+    ExplorerPerspective perspective =
+        hopGui.getPerspectiveManager().findPerspective(ExplorerPerspective.class);
     return perspective != null
         && !perspective.getChangedHandlersForFilenames(List.of(filename(proposal))).isEmpty();
   }
@@ -62,7 +64,8 @@ record McpReviewOpenFiles(HopGui hopGui, String projectHome) {
   }
 
   private void showMetadata(McpReviewedProposal proposal) throws HopException {
-    MetadataPerspective perspective = HopGui.getMetadataPerspective();
+    MetadataPerspective perspective =
+        hopGui.getPerspectiveManager().findPerspective(MetadataPerspective.class);
     if (perspective != null) {
       perspective.reloadEditorsForMetadata(
           List.of(new MetadataObjectReference(proposal.metadataType(), proposal.metadataName())));
@@ -73,7 +76,8 @@ record McpReviewOpenFiles(HopGui hopGui, String projectHome) {
   }
 
   private void showFile(String filename) throws HopException {
-    ExplorerPerspective perspective = HopGui.getExplorerPerspective();
+    ExplorerPerspective perspective =
+        hopGui.getPerspectiveManager().findPerspective(ExplorerPerspective.class);
     if (perspective == null) {
       return;
     }

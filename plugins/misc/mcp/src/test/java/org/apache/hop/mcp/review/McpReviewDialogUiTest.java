@@ -40,6 +40,7 @@ import org.apache.hop.mcp.serve.McpToolSet;
 import org.apache.hop.metadata.serializer.json.JsonMetadataProvider;
 import org.apache.hop.ui.hopgui.HopGui;
 import org.apache.hop.ui.hopgui.HopGuiEnvironment;
+import org.apache.hop.ui.hopgui.perspective.HopPerspectiveManager;
 import org.apache.hop.ui.testing.SwtBotTestBase;
 import org.eclipse.swtbot.swt.finder.SWTBot;
 import org.eclipse.swtbot.swt.finder.matchers.WidgetMatcherFactory;
@@ -111,6 +112,8 @@ class McpReviewDialogUiTest extends SwtBotTestBase {
           when(hopGui.getShell()).thenReturn(shell);
           when(hopGui.getVariables()).thenReturn(variables);
           when(hopGui.getLog()).thenReturn(LogChannel.GENERAL);
+          HopPerspectiveManager nothingOpen = mock(HopPerspectiveManager.class);
+          when(hopGui.getPerspectiveManager()).thenReturn(nothingOpen);
           McpReviewDialog.open(hopGui, folder);
         },
         swtBot -> {
@@ -143,7 +146,10 @@ class McpReviewDialogUiTest extends SwtBotTestBase {
           client.close();
           bot.waitUntilWidgetAppears(
               Conditions.waitForWidget(
-                  WidgetMatcherFactory.withText(text("McpReviewDialog.NoAgent"))));
+                  WidgetMatcherFactory.withText(
+                      text("McpReviewDialog.Applied", "copy.hpl")
+                          + " "
+                          + text("McpReviewDialog.NoAgent"))));
           bot.button(label("McpReviewDialog.Close")).click();
         });
   }
