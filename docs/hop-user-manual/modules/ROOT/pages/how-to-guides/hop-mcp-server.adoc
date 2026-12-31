@@ -209,7 +209,7 @@ The assistant looks up the property keys of the transforms with `get_component_s
 When you agree, it applies the proposal with `apply_proposal`, and the file is written as Hop GUI saves it.
 Clients such as Claude Code ask you before they call a tool you haven't allowed: that is where you approve or refuse `apply_proposal`.
 
-If you change your mind, ask the assistant to undo it: `undo_proposal` puts the file back as it was, for an hour by default, unless the file changed since.
+If you change your mind, ask the assistant to undo it in the same conversation: `undo_proposal` puts the file back as it was, for an hour by default, unless the file changed since.
 
 A metadata object is changed the same way, for example:
 
