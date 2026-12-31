@@ -572,8 +572,15 @@ public final class McpExecutionTools {
   }
 
   /** What a tool refuses, to tell from what goes wrong in a location. */
-  private static final class RefusedException extends HopException {
+  private static class RefusedException extends HopException {
     RefusedException(String message) {
+      super(message);
+    }
+  }
+
+  /** There is no such execution, or there will be: some have no file while they are saved. */
+  private static final class MissingException extends RefusedException {
+    MissingException(String message) {
       super(message);
     }
   }
@@ -591,6 +598,9 @@ public final class McpExecutionTools {
       try {
         return readOnce(locationName, action);
       } catch (RefusedException e) {
+        if (e instanceof MissingException && attempt < READ_ATTEMPTS && pause()) {
+          continue;
+        }
         throw e;
       } catch (McpServerWait.SilentServerException e) {
         String message =
@@ -677,15 +687,19 @@ public final class McpExecutionTools {
   /** The execution of a pipeline or workflow with this id, when this server serves it. */
   private Execution servedExecution(IExecutionInfoLocation location, String locationName, String id)
       throws HopException {
+    String missing =
+        "There is no execution of a pipeline or workflow with id '"
+            + id
+            + "' in execution information location '"
+            + locationName
+            + "'";
     Execution execution = location.getExecution(id);
+    if (execution == null) {
+      throw new MissingException(missing);
+    }
     // Another project is none of the caller's business, so its execution isn't there
-    if (execution == null || !isRun(execution) || !isOfProject(execution)) {
-      throw new RefusedException(
-          "There is no execution of a pipeline or workflow with id '"
-              + id
-              + "' in execution information location '"
-              + locationName
-              + "'");
+    if (!isRun(execution) || !isOfProject(execution)) {
+      throw new RefusedException(missing);
     }
     if (isExcluded(filename(execution))) {
       throw new RefusedException(
