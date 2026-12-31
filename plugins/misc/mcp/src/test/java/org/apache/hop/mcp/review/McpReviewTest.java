@@ -306,6 +306,27 @@ class McpReviewTest {
     assertEquals(List.of(), hopGui.agents());
   }
 
+  /** The person closes the window while an agent connects: it has to look for the next one. */
+  @Test
+  void whoConnectsWhileHopGuiClosesIsLetGo() throws Exception {
+    String another = tempDir.resolve("another").toString();
+    hopGui = openHopGui(another);
+    McpReviewAddress address = McpReviewAddress.find(folder, another).get(0).address();
+    try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), address.port())) {
+      await(McpReviewTest::isConnected);
+      hopGui.close();
+      String hello = "{\"token\":\"" + address.serveToken() + "\"}\n";
+      socket.getOutputStream().write(hello.getBytes(StandardCharsets.UTF_8));
+      assertEquals(-1, read(socket));
+    }
+    await(() -> hopGui.agents().isEmpty());
+  }
+
+  private static boolean isConnected() {
+    return Thread.getAllStackTraces().keySet().stream()
+        .anyMatch(thread -> "mcp-review-agent".equals(thread.getName()));
+  }
+
   private static int read(Socket socket) {
     try {
       return socket.getInputStream().read();

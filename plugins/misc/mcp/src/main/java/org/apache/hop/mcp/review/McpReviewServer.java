@@ -123,9 +123,13 @@ final class McpReviewServer implements AutoCloseable {
         return;
       }
       socket.setSoTimeout(0);
-      McpReviewMessages.write(writer, new McpReviewMessages.Hello(address.guiToken(), null));
       agent = new Agent(hello.configuration(), socket, writer);
       agents.add(agent);
+      if (serverSocket.isClosed()) {
+        // That was too late for close() to end this connection
+        return;
+      }
+      McpReviewMessages.write(writer, new McpReviewMessages.Hello(address.guiToken(), null));
       for (String line = reader.readLine(); line != null; line = reader.readLine()) {
         agent.hear(McpReviewMessages.parse(line, McpReviewMessages.FromServe.class));
       }

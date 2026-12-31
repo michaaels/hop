@@ -33,7 +33,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.hop.core.exception.HopException;
@@ -56,14 +58,16 @@ public final class McpReviewClient implements AutoCloseable {
   private final McpProposalReview review;
   private final ILogChannel log;
 
-  /** Tells Hop GUI, so that nobody who proposes something waits for it. */
+  /** Tells Hop GUI, so that nobody who proposes something waits for it. Not once it is closed. */
   private final ExecutorService teller =
-      Executors.newSingleThreadExecutor(
-          task -> {
-            Thread thread = new Thread(task, "mcp-review-tell");
-            thread.setDaemon(true);
-            return thread;
-          });
+      new ThreadPoolExecutor(
+          1,
+          1,
+          0,
+          TimeUnit.SECONDS,
+          new LinkedBlockingQueue<>(),
+          task -> daemon(task, "mcp-review-tell"),
+          new ThreadPoolExecutor.DiscardPolicy());
 
   private final AtomicBoolean toTell = new AtomicBoolean();
 
@@ -112,9 +116,13 @@ public final class McpReviewClient implements AutoCloseable {
 
   /** Look for Hop GUI from now on, in a thread of its own. */
   public void start() {
-    Thread thread = new Thread(this::run, "mcp-review");
+    daemon(this::run, "mcp-review").start();
+  }
+
+  private static Thread daemon(Runnable task, String name) {
+    Thread thread = new Thread(task, name);
     thread.setDaemon(true);
-    thread.start();
+    return thread;
   }
 
   /**
@@ -166,6 +174,9 @@ public final class McpReviewClient implements AutoCloseable {
         return;
       }
       synchronized (this) {
+        if (closed) {
+          return;
+        }
         socket = connected;
         writer = out;
       }
@@ -217,9 +228,9 @@ public final class McpReviewClient implements AutoCloseable {
               + " proposal "
               + decision.id()
               + " in Hop GUI");
-    } catch (HopException | IllegalArgumentException e) {
+    } catch (HopException | RuntimeException e) {
       // HopException wraps its message in line breaks
-      error = StringUtils.strip(e.getMessage());
+      error = StringUtils.defaultIfBlank(StringUtils.strip(e.getMessage()), e.toString());
     }
     McpReviewMessages.Answer answer = new McpReviewMessages.Answer(decision.id(), error);
     teller.execute(() -> say(new McpReviewMessages.FromServe(null, null, answer)));
