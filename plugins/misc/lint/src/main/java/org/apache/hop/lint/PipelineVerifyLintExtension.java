@@ -18,6 +18,7 @@ package org.apache.hop.lint;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.hop.core.Const;
 import org.apache.hop.core.ICheckResult;
 import org.apache.hop.core.exception.HopException;
 import org.apache.hop.core.extension.ExtensionPoint;
@@ -87,7 +88,8 @@ public class PipelineVerifyLintExtension implements IExtensionPoint<CheckTransfo
       // and a message prefixed with the rule id, which is not how the command line reports them.
       results.addAll(policyResults);
       List<LintResult> verifyViewResults = LintResultDeduplicator.deduplicate(results);
-      if (service.publish(fileName, verifyViewResults, passGeneration)) {
+      // hop mcp serve verifies pipelines too, where asking SWT for a display can wait forever
+      if (service.publish(fileName, verifyViewResults, passGeneration) && Const.isGuiRuntime()) {
         LintProblemsBarManager.getInstance().updateProblemsBar(fileName);
       }
 
