@@ -1089,17 +1089,7 @@ class McpExecutionToolsTest {
     }
     String written = Files.readString(state);
     Files.writeString(state, "");
-    Thread hop =
-        new Thread(
-            () -> {
-              try {
-                Thread.sleep(150);
-                Files.writeString(state, written);
-              } catch (Exception e) {
-                throw new IllegalStateException(e);
-              }
-            });
-    hop.start();
+    Thread hop = writeSoon(state, written);
     assertEquals(List.of("orders"), listed(tools()));
     hop.join();
 
@@ -1108,6 +1098,38 @@ class McpExecutionToolsTest {
     assertTrue(
         refused(() -> tools().listExecutions(Map.of()))
             .startsWith("Unable to read execution information location 'local'"));
+  }
+
+  /** Not every file system can put the new file in the place of the old one in one step. */
+  @Test
+  void anExecutionIsLookedForAgainWhileHopSavesIt() throws Exception {
+    Execution orders = pipeline("orders", 0);
+    record(
+        "local",
+        Location.CACHING.in(tempDir.resolve("executions")),
+        location -> record(location, orders, finished(orders)));
+    Path file = tempDir.resolve("executions").resolve(orders.getId() + ".json");
+    String written = Files.readString(file);
+    Files.delete(file);
+    Thread hop = writeSoon(file, written);
+    JsonNode execution = json(tools().getExecution(Map.of("id", orders.getId())));
+    assertEquals("orders", execution.path("name").asText(), execution.toString());
+    hop.join();
+  }
+
+  private static Thread writeSoon(Path file, String content) {
+    Thread thread =
+        new Thread(
+            () -> {
+              try {
+                Thread.sleep(150);
+                Files.writeString(file, content);
+              } catch (Exception e) {
+                throw new IllegalStateException(e);
+              }
+            });
+    thread.start();
+    return thread;
   }
 
   /** As a location on a server that hangs: it answers the call that asked first once others did. */
