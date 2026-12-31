@@ -23,7 +23,7 @@ Se prueba el Hop 2.21 en desarrollo con todas las ramas que van a Apache Hop, ju
 | 3. HP Mini: instalarlo, poner la contraseña y arrancar el servidor | local, y la persona para la contraseña | hecho |
 | 4. Fedora: preparar el proyecto | local, y la persona para la contraseña | hecho |
 | 5. Prueba automática, tres vueltas | local | hecho |
-| 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | pendiente |
+| 6. Cortar la red de la HP Mini unos 90 segundos | local y la persona | hecho |
 | 7. Apagar el servidor con un `hop run` en marcha | local | pendiente |
 | 8. Live Sync: ver en Hop lo que cambia Claude | la persona y Claude | pendiente |
 | 9. Revisar los resultados y corregir | nube | pendiente |
@@ -137,7 +137,7 @@ Si hace falta, se añade también `--env HOP_JAVA_HOME=...`.
 | HP Mini, 1 | 21 de 21 | 94 s | 361 MB | nada |
 | HP Mini, 2 | 21 de 21 | 78 s | 398 MB | nada |
 | HP Mini, 3 | 21 de 21 | 84 s | 414 MB | nada |
-| HP Mini, corte de red | | | | |
+| HP Mini, corte de red de unos 95 s | 7 de 7 | 112 s | 415 MB | nada |
 
 Visto en las tres vueltas buenas, sin que nada fallara:
 
@@ -146,6 +146,13 @@ Visto en las tres vueltas buenas, sin que nada fallara:
 - La memoria del servidor subió en cada vuelta: 361, 398 y 414 MB, sin swap. Con tres vueltas no se sabe si se estabiliza.
 - El historial tardó 1,6, 2,6 y 3,4 s, mientras la auditoría crecía hasta 60 entradas. Conviene mirar si sigue creciendo.
 - Parar un flujo nada más arrancarlo tarda entre 7 y 8,4 s en total, de los que 3 son la espera del propio guion.
+
+Paso 6:
+
+- **Funcionó.** `get_execution` dijo que el servidor no respondía, volvió a contestar al regresar la red y `stop_execution` paró el flujo en 0,3 s. El flujo no se detuvo durante el corte: generó 215 filas en 108 s, las 2 por segundo que le tocan.
+- No se quitó el cable a mano: un script en la HP Mini apagó y encendió la red con `connmanctl`, sin `sudo`, y la WiFi se apagó antes.
+- **Solo la primera consulta tardó 30 s.** Las siguientes tardaron 14,3, 2,6 y casi todas 0,1 s.
+- **El mensaje empeora después de la primera.** La primera dice que el servidor «doesn't answer» y que lo que se ejecuta allí puede seguir. Las demás solo dicen `[CONNECTIVITY]: the log of this server says why`, sin esa explicación. Convendría que todas lo explicaran igual.
 
 Notas de los pasos 7 y 8:
 
@@ -158,3 +165,4 @@ Notas de los pasos 7 y 8:
 - 2026-12-30 · equipo local · Paso 3 hecho. En la HP Mini (Atom N455, 955 MB de RAM), copiar el archivo tardó 39 s y descomprimirlo, 20 s. La persona puso la contraseña. El servidor tardó 76 s en arrancar; con Hop 2.20 fueron 50 s. Usa 303 MB, sin swap, solo escucha en su dirección y responde 401. Ningún `NullPointerException` en el registro.
 - 2026-12-30 · equipo local · Paso 4 hecho. Creados el proyecto, el entorno y el índice del MCP. La contraseña lleva letras como la `ñ`. Una nota anterior decía lo contrario por error: la primera que se puso en la HP Mini no las llevaba y no era la misma que en la Fedora. La persona la cambió y se reinició el servidor. Para mejorar: que `servidor.sh clave` avise si la contraseña no lleva ninguna de esas letras, porque ahora solo lo sugiere al pedirla.
 - 2026-12-30 · equipo local · Paso 5 hecho: tres vueltas seguidas, 21 de 21 en cada una, y `NullPointerException en el registro: 0`. Antes hubo tres intentos fallidos porque la contraseña no coincidía.
+- 2026-12-30 · equipo local · Paso 6 hecho: 7 de 7 con la red cortada unos 95 s. Vuelven a estar activos el cable y la WiFi, y el servidor sigue en marcha. En pausa antes del paso 7, a petición de la persona.
